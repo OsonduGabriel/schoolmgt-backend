@@ -1,4 +1,5 @@
 import { Teacher, User } from "../models/index.js";
+import sequelize from "../config/database.js";
 import { sendWelcomeEmail } from "./emailService.js";
 
 // Create a teacher profile
@@ -38,16 +39,15 @@ export async function createTeacher(teacherData) {
     qualification
   });
 
-  // Send welcome email (doesn't stop profile creation if it fails)
-  try {
-    await sendWelcomeEmail({
-      to: user.email,
-      name: `${user.firstName} ${user.lastName}`,
-      role: "Teacher"
-    });
-  } catch (emailError) {
+  // Send the welcome email in the background: a slow or blocked mail server
+  // must never hold up (or fail) the request.
+  sendWelcomeEmail({
+    to: user.email,
+    name: `${user.firstName} ${user.lastName}`,
+    role: "Teacher"
+  }).catch((emailError) => {
     console.error("[Teacher Service] Welcome email failed:", emailError.message);
-  }
+  });
 
   return teacher;
 }
@@ -110,9 +110,18 @@ export async function updateTeacher(id, updatedData) {
   return teacher;
 }
 
-// Delete teacher
+// Delete teacher: removes the profile, its subject/class assignments (database
+// cascade) AND the teacher's login, so a deleted teacher can no longer sign in.
 export async function deleteTeacher(id) {
   const teacher = await getTeacherById(id);
+  const userId = teacher.userId;
 
-  await teacher.destroy();
+  await sequelize.transaction(async (transaction) => {
+    await teacher.destroy({ transaction });
+
+    const user = await User.findByPk(userId, { transaction });
+    if (user && user.role === "teacher") {
+      await user.destroy({ transaction });
+    }
+  });
 }

@@ -6,12 +6,13 @@ import Subject from "./subjectModel.js";
 import Attendance from "./attendanceModel.js";
 import Result from "./resultModel.js";
 import School from "./schoolModel.js";
+import TeachingAssignment from "./teachingAssignmentModel.js";
 
 
 // school - everything else 1:N
 // Every record below belongs to exactly one school. Deleting a school removes
 // all of its data (the super admin delete flow guards this).
-for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result]) {
+for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment]) {
   School.hasMany(Model, { foreignKey: "schoolId", onDelete: "CASCADE" });
   Model.belongsTo(School, { foreignKey: "schoolId" });
 }
@@ -73,6 +74,19 @@ SchoolClass.belongsTo(Teacher, {
   });
 
 
+// teacher - subject - class (teaching assignments) N:N through one table
+// A teacher teaches many subjects in many classes. Deleting the teacher, the
+// subject or the class removes the assignments that point to it.
+Teacher.hasMany(TeachingAssignment, { foreignKey: "teacherId", as: "assignments", onDelete: "CASCADE" });
+TeachingAssignment.belongsTo(Teacher, { foreignKey: "teacherId", as: "teacher" });
+
+Subject.hasMany(TeachingAssignment, { foreignKey: "subjectId", as: "assignments", onDelete: "CASCADE" });
+TeachingAssignment.belongsTo(Subject, { foreignKey: "subjectId", as: "subject" });
+
+SchoolClass.hasMany(TeachingAssignment, { foreignKey: "classId", as: "assignments", onDelete: "CASCADE" });
+TeachingAssignment.belongsTo(SchoolClass, { foreignKey: "classId", as: "class" });
+
+
 //student - attendance taken 1:N
 // One Student has many Attendance records
 Student.hasMany(Attendance, {
@@ -115,4 +129,5 @@ export {
   Subject,
   Attendance,
   Result,
+  TeachingAssignment,
 };

@@ -144,6 +144,36 @@
  *         description: Authentication required
  *       403:
  *         description: Only administrators can delete teachers
+ *
+ * /api/v1/teachers/with-account:
+ *   post:
+ *     summary: Create a teacher together with their login (admin)
+ *     description: >
+ *       Creates the login (role teacher) and the teacher profile in one step, and
+ *       optionally their first subjects and classes. The generated password is
+ *       returned once in data.account.temporaryPassword.
+ *     tags:
+ *       - Teachers
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CreateTeacherWithAccount'
+ *     responses:
+ *       201:
+ *         description: Teacher and login created
+ *       409:
+ *         description: Staff ID, phone or login email already in use
+ *
+ * /api/v1/teachers/me/assignments:
+ *   get:
+ *     summary: The logged-in teacher's subjects and classes
+ *     tags:
+ *       - Teachers
+ *     responses:
+ *       200:
+ *         description: The teacher's teaching assignments
  */
 
 import express from "express";
@@ -152,16 +182,19 @@ import {
   getAll,
   getById,
   update,
-  remove
+  remove,
+  createWithAccount
 } from "../controllers/teacherController.js";
 import {
   createTeacherValidator,
   updateTeacherValidator,
+  createTeacherWithAccountValidator,
   idParamValidator
 } from "../validators/teacherValidator.js";
 import { validateRequest } from "../middleware/validationMiddleware.js";
 import { authenticateUser } from "../middleware/authMiddleware.js";
 import { authorizeRoles } from "../middleware/roleMiddleware.js";
+import { mine as myAssignments } from "../controllers/assignmentController.js";
 
 const router = express.Router();
 
@@ -181,6 +214,18 @@ router
     validateRequest,
     create
   );
+
+// Create a teacher together with a login (admin)
+router.post(
+  "/with-account",
+  authorizeRoles("admin"),
+  createTeacherWithAccountValidator,
+  validateRequest,
+  createWithAccount
+);
+
+// The logged-in teacher's own subjects and classes (must stay above "/:id")
+router.get("/me/assignments", authorizeRoles("teacher"), myAssignments);
 
 // Get, update and delete a teacher
 router

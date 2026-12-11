@@ -648,3 +648,23 @@ Validation errors:
 * Passwords are securely hashed using **bcryptjs**.
 * Authentication is implemented using **JSON Web Tokens (JWT)**.
 * Email notifications are sent using **Nodemailer** when configured.
+
+---
+
+# Teaching Assignments (teacher - subject - class)
+
+A teacher can teach several subjects in different classes. One row links one teacher, one subject and one class. A subject in a class has **at most one** teacher.
+
+| Method | Endpoint | Role | Description |
+|--------|----------|------|-------------|
+| POST | `/api/v1/assignments` | Admin | Give a teacher a subject in one or more classes. Body: `{ teacherId, subjectId, classIds: [..] }`. Repeating a class already assigned to the same teacher is ignored. If another teacher already has that subject in one of the classes, nothing is saved and `409` is returned. |
+| GET | `/api/v1/assignments` | Admin | List assignments (filters `teacherId`, `subjectId`, `classId`). Each row includes `teacher`, `subject` and `class`. |
+| DELETE | `/api/v1/assignments/:id` | Admin | Remove one assignment. |
+| GET | `/api/v1/teachers/me/assignments` | Teacher | The logged-in teacher's own subjects and classes. |
+| POST | `/api/v1/teachers/with-account` | Admin | Create a teacher AND their login in one step (optional `assignments: [{ subjectId, classIds }]`). The generated password is returned once as `data.account.temporaryPassword`. |
+
+Notes:
+
+* Deleting a class or a subject removes its assignments.
+* Deleting a teacher removes the teacher profile, their assignments and their login.
+* Classes are created by an admin with `POST /api/v1/classes` (admin Classes page).

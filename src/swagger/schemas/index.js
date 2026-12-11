@@ -5,6 +5,7 @@ import classSchema from "./classSchema.js";
 import subjectSchema from "./subjectSchema.js";
 import attendanceSchema from "./attendanceSchema.js";
 import resultSchema from "./resultSchema.js";
+import assignmentSchema from "./assignmentSchema.js";
 
 export default {
   ...userSchema,
@@ -13,5 +14,6 @@ export default {
   ...classSchema,
   ...subjectSchema,
   ...attendanceSchema,
-  ...resultSchema
+  ...resultSchema,
+  ...assignmentSchema
 };

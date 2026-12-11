@@ -5,6 +5,7 @@ import {
   updateTeacher,
   deleteTeacher
 } from "../services/teacherService.js";
+import { createTeacherWithAccount } from "../services/teacherAccountService.js";
 
 // Create a teacher
 export const create = async (req, res, next) => {
@@ -77,6 +78,21 @@ export const remove = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Teacher deleted successfully."
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Create a teacher together with a login (admin)
+export const createWithAccount = async (req, res, next) => {
+  try {
+    const result = await createTeacherWithAccount(req.body);
+
+    return res.status(201).json({
+      success: true,
+      message: "Teacher and login created successfully.",
+      data: result
     });
   } catch (error) {
     next(error);

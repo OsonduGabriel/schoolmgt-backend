@@ -1,3 +1,10 @@
+# Teaching assignments and teacher accounts
+
+* New table `teaching_assignments` (teacher + subject + class, unique per school class and subject). Created automatically by the startup `sync`; no script is needed.
+* New endpoints: `POST/GET /assignments`, `DELETE /assignments/:id`, `GET /teachers/me/assignments`, `POST /teachers/with-account`.
+* Deleting a teacher now also deletes their login (a deleted teacher can no longer sign in).
+* The welcome email on the old `POST /teachers` no longer blocks the request when the mail server is unreachable.
+
 # Backend step 2: student creation and error handling
 
 Copy the three files over the same paths in the backend repo (keep the folders).
