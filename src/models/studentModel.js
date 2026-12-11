@@ -56,9 +56,11 @@ const Student = sequelize.define(
   },
 },
 
+  // Optional. A student only needs an email to get a login (and to receive result emails).
+  // Unique per school when present; several students may have no email.
   email: {
   type: DataTypes.STRING,
-  allowNull: false,
+  allowNull: true,
   validate: {
     isEmail: true,
   },

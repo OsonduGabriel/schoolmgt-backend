@@ -20,10 +20,21 @@ async function assertClassExists(classId) {
   }
 }
 
-// Fields a client may never set directly
+// Fields a client may never set directly. A blank email means "no email".
 function clean(data) {
   const { userId, schoolId, id, ...rest } = data || {};
+  if (typeof rest.email === "string") {
+    rest.email = rest.email.trim() || undefined;
+  }
   return rest;
+}
+
+async function assertEmailFree(email, exceptId) {
+  if (!email) return;
+  const taken = await Student.findOne({ where: { email } });
+  if (taken && taken.id !== exceptId) {
+    throw httpError("A student with this email already exists.", 409);
+  }
 }
 
 // Create a student
@@ -37,6 +48,7 @@ export async function createStudent(studentData) {
   }
 
   await assertClassExists(data.classId);
+  await assertEmailFree(data.email);
 
   return await Student.create(data);
 }
@@ -66,6 +78,8 @@ export async function updateStudent(id, updatedData) {
   if (data.classId && data.classId !== student.classId) {
     await assertClassExists(data.classId);
   }
+
+  await assertEmailFree(data.email, student.id);
 
   await student.update(data);
 

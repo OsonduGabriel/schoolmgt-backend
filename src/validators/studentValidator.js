@@ -29,10 +29,12 @@ export const createStudentValidator = [
     .isUUID()
     .withMessage("A valid class is required."),
 
+  // Optional: leave it out (or blank) for a student without an email
   body("email")
+    .optional({ values: "falsy" })
     .trim()
     .isEmail()
-    .withMessage("A valid email is required.")
+    .withMessage("Enter a valid email address or leave it empty.")
 ];
 
 // Validation rules for updating a student - use optional since its not a must to update every field of a student
@@ -56,6 +58,13 @@ export const updateStudentValidator = [
   body("classId")
   .optional()
   .isUUID()
-  .withMessage("Invalid class ID.")
+  .withMessage("Invalid class ID."),
+
+  // A blank email leaves the current one unchanged
+  body("email")
+    .optional({ values: "falsy" })
+    .trim()
+    .isEmail()
+    .withMessage("Enter a valid email address or leave it empty.")
 ];
 

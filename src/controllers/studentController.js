@@ -192,7 +192,7 @@ export const createWithAccount = async (req, res, next) => {
 // Give an existing student a login (admin)
 export const createAccount = async (req, res, next) => {
   try {
-    const result = await createAccountForStudent(req.params.id, req.body.password);
+    const result = await createAccountForStudent(req.params.id, req.body.password, req.body.email);
 
     return res.status(201).json({
       success: true,

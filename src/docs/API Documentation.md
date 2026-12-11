@@ -653,11 +653,11 @@ Validation errors:
 
 # Teaching Assignments (teacher - subject - class)
 
-A teacher can teach several subjects in different classes. One row links one teacher, one subject and one class. A subject in a class has **at most one** teacher.
+A teacher can teach several subjects in different classes. One row links one teacher, one subject and one class. Several teachers may teach the same subject in the same class (co-teaching).
 
 | Method | Endpoint | Role | Description |
 |--------|----------|------|-------------|
-| POST | `/api/v1/assignments` | Admin | Give a teacher a subject in one or more classes. Body: `{ teacherId, subjectId, classIds: [..] }`. Repeating a class already assigned to the same teacher is ignored. If another teacher already has that subject in one of the classes, nothing is saved and `409` is returned. |
+| POST | `/api/v1/assignments` | Admin | Give a teacher a subject in one or more classes. Body: `{ teacherId, subjectId, classIds: [..] }`. Repeating a class already assigned to the same teacher is ignored. |
 | GET | `/api/v1/assignments` | Admin | List assignments (filters `teacherId`, `subjectId`, `classId`). Each row includes `teacher`, `subject` and `class`. |
 | DELETE | `/api/v1/assignments/:id` | Admin | Remove one assignment. |
 | GET | `/api/v1/teachers/me/assignments` | Teacher | The logged-in teacher's own subjects and classes. |
@@ -668,3 +668,26 @@ Notes:
 * Deleting a class or a subject removes its assignments.
 * Deleting a teacher removes the teacher profile, their assignments and their login.
 * Classes are created by an admin with `POST /api/v1/classes` (admin Classes page).
+
+---
+
+# Results: marks entry, class results and report cards
+
+| Method | Endpoint | Role | Description |
+|--------|----------|------|-------------|
+| GET | `/api/v1/results/sheet?classId=&subjectId=&term=&session=` | Admin, assigned Teacher | Marks-entry sheet: every student of the class with their result for the subject (`result` is `null` until a mark is entered). |
+| POST | `/api/v1/results/bulk` | Admin, assigned Teacher | Save up to 200 marks for one subject and class in one transaction: `{ classId, subjectId, term, session, records: [{ studentId, caScore, examScore }] }`. Returns `{ created, updated, unchanged }`. A student outside the class returns 400 and nothing is saved. |
+| GET | `/api/v1/results/class-summary?classId=&term=&session=` | Admin | One row per student with a total and grade per subject, the overall total, the average and the position (equal averages share a position). |
+| POST / PUT | `/api/v1/results`, `/api/v1/results/:id` | Admin, assigned Teacher | Single result create / update. |
+| GET | `/api/v1/results/report-card/:studentId/:term/:session` | Admin, Teacher, own Student | Report card. `?notify=true` emails it and returns 400 when the student has no email. |
+
+Notes:
+
+* A **teacher** may only enter, change or read marks for a subject in a class they are assigned to (see Teaching Assignments); otherwise `403`.
+* Total, grade and remark are always calculated by the server (CA out of 40, exam out of 60).
+* `term` is `First Term`, `Second Term` or `Third Term`; `session` is `YYYY/YYYY`.
+
+# Student email is optional
+
+`email` can be left out (or blank) when creating a student. It is unique per school when present. A login needs an email: `POST /students/with-account` requires one, and `POST /students/:id/create-account` accepts an optional `email` for a student that has none (it is saved on the student).
+

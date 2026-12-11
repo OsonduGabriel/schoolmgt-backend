@@ -9,8 +9,8 @@
  *     summary: Give a teacher a subject in one or more classes (admin)
  *     description: >
  *       Creates one assignment per class. A class that already has this teacher
- *       for this subject is skipped. If another teacher already teaches the subject
- *       in one of the classes, nothing is created and 409 is returned.
+ *       for this subject is skipped. Several teachers may teach the same subject
+ *       in the same class (co-teaching).
  *     tags:
  *       - Assignments
  *     requestBody:
@@ -24,8 +24,6 @@
  *         description: Assignments saved (returns this teacher's assignments for the subject)
  *       404:
  *         description: Teacher, subject or class not found
- *       409:
- *         description: Another teacher already teaches the subject in one of the classes
  *
  *   get:
  *     summary: List teaching assignments (admin)

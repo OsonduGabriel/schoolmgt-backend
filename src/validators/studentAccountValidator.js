@@ -28,7 +28,7 @@ export const createStudentWithAccountValidator = [
   body("email")
     .trim()
     .isEmail()
-    .withMessage("A valid email is required.")
+    .withMessage("A valid email is required to create a login.")
     .normalizeEmail(),
   body("password")
     .optional()
@@ -39,6 +39,13 @@ export const createStudentWithAccountValidator = [
 // Give an existing student a login
 export const createAccountValidator = [
   param("id").isUUID().withMessage("Invalid student ID."),
+  // Only needed when the student has no email yet: it becomes the student's email and login
+  body("email")
+    .optional({ values: "falsy" })
+    .trim()
+    .isEmail()
+    .withMessage("A valid email is required to create a login.")
+    .normalizeEmail(),
   body("password")
     .optional()
     .isLength({ min: 8 })

@@ -1,9 +1,18 @@
-import { Result, Student, Subject } from "../models/index.js";
+import { Op } from "sequelize";
+import { Result, Student, Subject, SchoolClass } from "../models/index.js";
+import sequelize from "../config/database.js";
 import { calculateGrade } from "../utils/calculateGrade.js";
 import { sendResultNotification } from "./emailService.js";
+import { assertCanHandleResults } from "./teachingAssignmentService.js";
+
+function httpError(message, statusCode) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
 
 // Record a student's result
-export async function recordResult(resultData) {
+export async function recordResult(resultData, actor) {
   const { studentId, subjectId, term, session, caScore, examScore } = resultData;
 
   const student = await Student.findByPk(studentId);
@@ -21,6 +30,9 @@ export async function recordResult(resultData) {
     error.statusCode = 404;
     throw error;
   }
+
+  // Teachers may only record marks for subjects and classes they are assigned to
+  await assertCanHandleResults(actor, subjectId, student.classId);
 
   const existingResult = await Result.findOne({
     where: { studentId, subjectId, term, session }
@@ -53,7 +65,7 @@ export async function getResultById(id) {
     include: [
       {
         model: Student,
-        attributes: ["id", "firstName", "lastName", "admissionNumber", "email"]
+        attributes: ["id", "firstName", "lastName", "admissionNumber", "email", "classId"]
       },
       {
         model: Subject,
@@ -72,8 +84,11 @@ export async function getResultById(id) {
 }
 
 // Update a result
-export async function updateResult(id, updatedData) {
+export async function updateResult(id, updatedData, actor) {
   const result = await getResultById(id);
+
+  // Teachers may only change marks for subjects and classes they are assigned to
+  await assertCanHandleResults(actor, result.subjectId, result.Student.classId);
 
   const nextCaScore = updatedData.caScore ?? result.caScore;
   const nextExamScore = updatedData.examScore ?? result.examScore;
@@ -181,6 +196,9 @@ export async function generateReportCard(studentId, term, session, options = {})
   };
 
   if (notify) {
+    if (!student.email) {
+      throw httpError("This student has no email address, so the report card cannot be emailed.", 400);
+    }
     await sendResultNotification({
       to: student.email,
       studentName: `${student.firstName} ${student.lastName}`,
@@ -192,3 +210,156 @@ export async function generateReportCard(studentId, term, session, options = {})
 
   return reportCard;
 }
+
+const TERMS = ["First Term", "Second Term", "Third Term"];
+
+async function loadClassAndSubject(classId, subjectId) {
+  const schoolClass = await SchoolClass.findByPk(classId);
+  if (!schoolClass) throw httpError("Class not found.", 404);
+
+  if (!subjectId) return { schoolClass, subject: null };
+
+  const subject = await Subject.findByPk(subjectId);
+  if (!subject) throw httpError("Subject not found.", 404);
+  return { schoolClass, subject };
+}
+
+const resultFields = (r) =>
+  r ? { id: r.id, caScore: r.caScore, examScore: r.examScore, totalScore: r.totalScore, grade: r.grade, remark: r.remark } : null;
+
+// The marks-entry sheet: every student of a class with their mark for one subject, term and session
+// (result is null until a mark has been entered). Admin: any class and subject. Teacher: only
+// the subjects and classes they are assigned to.
+export async function getMarksSheet({ classId, subjectId, term, session }, actor) {
+  const { schoolClass, subject } = await loadClassAndSubject(classId, subjectId);
+  await assertCanHandleResults(actor, subjectId, classId);
+
+  const students = await Student.findAll({
+    where: { classId },
+    attributes: ["id", "firstName", "lastName", "admissionNumber"],
+    order: [["lastName", "ASC"], ["firstName", "ASC"]],
+  });
+
+  const results = students.length
+    ? await Result.findAll({ where: { subjectId, term, session, studentId: students.map((s) => s.id) } })
+    : [];
+  const byStudent = Object.fromEntries(results.map((r) => [r.studentId, r]));
+
+  return {
+    class: { id: schoolClass.id, name: schoolClass.name, arm: schoolClass.arm },
+    subject: { id: subject.id, name: subject.name, code: subject.code },
+    term,
+    session,
+    rows: students.map((s) => ({
+      student: { id: s.id, firstName: s.firstName, lastName: s.lastName, admissionNumber: s.admissionNumber },
+      result: resultFields(byStudent[s.id]),
+    })),
+  };
+}
+
+// Save the marks of one subject for (part of) a class in one go, all or nothing.
+// records: [{ studentId, caScore, examScore }]. Creates missing results and updates changed ones;
+// the total, grade and remark always come from calculateGrade.
+export async function saveMarksBulk({ classId, subjectId, term, session, records }, actor) {
+  await loadClassAndSubject(classId, subjectId);
+  await assertCanHandleResults(actor, subjectId, classId);
+
+  // A student listed twice: the last entry wins
+  const latest = new Map();
+  for (const record of records) latest.set(record.studentId, record);
+  const wanted = [...latest.values()];
+
+  const students = await Student.findAll({ where: { id: wanted.map((r) => r.studentId), classId }, attributes: ["id"] });
+  if (students.length !== wanted.length) {
+    throw httpError("One or more students were not found in this class.", 400);
+  }
+
+  let created = 0, updated = 0, unchanged = 0;
+
+  try {
+    await sequelize.transaction(async (transaction) => {
+      for (const record of wanted) {
+        const ca = Number(record.caScore);
+        const exam = Number(record.examScore);
+        const existing = await Result.findOne({
+          where: { studentId: record.studentId, subjectId, term, session },
+          transaction,
+        });
+        const { totalScore, grade, remark } = calculateGrade(ca, exam);
+
+        if (!existing) {
+          await Result.create(
+            { studentId: record.studentId, subjectId, term, session, caScore: ca, examScore: exam, totalScore, grade, remark },
+            { transaction }
+          );
+          created++;
+        } else if (existing.caScore !== ca || existing.examScore !== exam) {
+          await existing.update({ caScore: ca, examScore: exam, totalScore, grade, remark }, { transaction });
+          updated++;
+        } else {
+          unchanged++;
+        }
+      }
+    });
+  } catch (error) {
+    if (error.name === "SequelizeUniqueConstraintError") {
+      throw httpError("These marks were just saved by someone else. Reload and try again.", 409);
+    }
+    throw error;
+  }
+
+  return { created, updated, unchanged };
+}
+
+// Class results for one term and session: one row per student with the total and grade of every
+// subject, the overall total, the average and the position in the class (admin only).
+export async function getClassSummary({ classId, term, session }) {
+  const { schoolClass } = await loadClassAndSubject(classId);
+
+  const students = await Student.findAll({
+    where: { classId },
+    attributes: ["id", "firstName", "lastName", "admissionNumber"],
+    order: [["lastName", "ASC"], ["firstName", "ASC"]],
+  });
+
+  const results = students.length
+    ? await Result.findAll({
+        where: { term, session, studentId: { [Op.in]: students.map((s) => s.id) } },
+        include: [{ model: Subject, attributes: ["id", "name", "code"] }],
+      })
+    : [];
+
+  const subjectMap = new Map();
+  for (const r of results) subjectMap.set(r.Subject.id, { id: r.Subject.id, name: r.Subject.name, code: r.Subject.code });
+  const subjects = [...subjectMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  const rows = students.map((s) => {
+    const mine = results.filter((r) => r.studentId === s.id);
+    const scores = Object.fromEntries(mine.map((r) => [r.subjectId, { totalScore: r.totalScore, grade: r.grade }]));
+    const total = mine.reduce((sum, r) => sum + r.totalScore, 0);
+    return {
+      student: { id: s.id, firstName: s.firstName, lastName: s.lastName, admissionNumber: s.admissionNumber },
+      scores,
+      subjectCount: mine.length,
+      total,
+      average: mine.length ? Number((total / mine.length).toFixed(2)) : null,
+      position: null,
+    };
+  });
+
+  // Position by average, highest first; equal averages share a position (1, 2, 2, 4)
+  const ranked = rows.filter((r) => r.average !== null).sort((a, b) => b.average - a.average);
+  ranked.forEach((r, i) => {
+    r.position = i > 0 && r.average === ranked[i - 1].average ? ranked[i - 1].position : i + 1;
+  });
+
+  return {
+    class: { id: schoolClass.id, name: schoolClass.name, arm: schoolClass.arm },
+    term,
+    session,
+    subjects,
+    rows,
+  };
+}
+
+export { TERMS };

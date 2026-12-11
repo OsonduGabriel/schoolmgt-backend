@@ -24,7 +24,7 @@ const assignmentInclude = [
 // Give one teacher one subject in one or more classes.
 // All checks run first; either every class is assigned or none is.
 // A class that already has this teacher for this subject is skipped quietly.
-// A class where ANOTHER teacher already teaches this subject is refused.
+// Other teachers may teach the same subject in the same class (co-teaching).
 export async function assignInTransaction({ teacherId, subjectId, classIds }, transaction) {
   const uniqueClassIds = [...new Set(classIds || [])];
   if (uniqueClassIds.length === 0) throw httpError("Select at least one class.", 400);
@@ -38,24 +38,12 @@ export async function assignInTransaction({ teacherId, subjectId, classIds }, tr
   const classes = await SchoolClass.findAll({ where: { id: uniqueClassIds }, transaction });
   if (classes.length !== uniqueClassIds.length) throw httpError("One or more classes were not found.", 404);
 
+  // Co-teaching is allowed: other teachers may already teach this subject in these classes.
+  // Only classes where THIS teacher already has the subject are skipped.
   const existing = await TeachingAssignment.findAll({
-    where: { subjectId, classId: uniqueClassIds },
-    include: [{ model: Teacher, as: "teacher", include: [{ model: User, attributes: ["firstName", "lastName"] }] }],
+    where: { teacherId, subjectId, classId: uniqueClassIds },
     transaction,
   });
-
-  const clashes = existing.filter((a) => a.teacherId !== teacherId);
-  if (clashes.length > 0) {
-    const classById = Object.fromEntries(classes.map((c) => [c.id, c]));
-    const details = clashes
-      .map((a) => {
-        const who = a.teacher?.User ? `${a.teacher.User.firstName} ${a.teacher.User.lastName}` : "another teacher";
-        return `${subject.name} in ${classLabel(classById[a.classId])} is already taught by ${who}`;
-      })
-      .join("; ");
-    throw httpError(`${details}. Remove that assignment first.`, 409);
-  }
-
   const alreadyHave = new Set(existing.map((a) => a.classId));
   for (const classId of uniqueClassIds) {
     if (!alreadyHave.has(classId)) {
@@ -69,7 +57,7 @@ export async function assignTeacher(data) {
     await sequelize.transaction((transaction) => assignInTransaction(data, transaction));
   } catch (error) {
     if (error.name === "SequelizeUniqueConstraintError") {
-      throw httpError("That subject is already assigned to a teacher in one of these classes.", 409);
+      throw httpError("This teacher already has that subject in one of these classes.", 409);
     }
     throw error;
   }
@@ -100,4 +88,19 @@ export async function getAssignmentsForUser(userId) {
   const teacher = await Teacher.findOne({ where: { userId } });
   if (!teacher) return [];
   return listAssignments({ teacherId: teacher.id });
+}
+
+// Who may enter or read the marks of one subject in one class:
+// an admin always, a teacher only when an assignment links them to that subject and class.
+export async function assertCanHandleResults(actor, subjectId, classId) {
+  if (actor.role === "admin") return;
+
+  const teacher = await Teacher.findOne({ where: { userId: actor.id }, attributes: ["id"] });
+  const allowed = teacher
+    ? await TeachingAssignment.findOne({ where: { teacherId: teacher.id, subjectId, classId }, attributes: ["id"] })
+    : null;
+
+  if (!allowed) {
+    throw httpError("You are not assigned to teach this subject in this class.", 403);
+  }
 }

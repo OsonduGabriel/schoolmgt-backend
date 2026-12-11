@@ -4,7 +4,7 @@ import "./tenantGuard.js";
 
 // One row = "this teacher teaches this subject in this class".
 // A teacher can have many rows (several subjects, several classes).
-// A subject in a class has at most ONE teacher.
+// A subject in a class can have several teachers (co-teaching).
 const TeachingAssignment = sequelize.define(
   "TeachingAssignment",
   {
@@ -43,12 +43,15 @@ const TeachingAssignment = sequelize.define(
     tableName: "teaching_assignments",
     timestamps: true,
     indexes: [
+      // The same teacher cannot be given the same subject in the same class twice.
+      // Several teachers MAY share a subject in a class (co-teaching).
       {
         unique: true,
-        name: "teaching_assignments_school_class_subject_unique",
-        fields: ["schoolId", "classId", "subjectId"],
+        name: "teaching_assignments_unique_teacher_subject_class",
+        fields: ["schoolId", "teacherId", "subjectId", "classId"],
       },
       { name: "teaching_assignments_teacher_idx", fields: ["teacherId"] },
+      { name: "teaching_assignments_class_subject_idx", fields: ["classId", "subjectId"] },
     ],
   }
 );

@@ -127,7 +127,9 @@ export async function createStudentWithAccount(data) {
 }
 
 // Give an EXISTING student (one with no login yet) a login, using the student's email.
-export async function createAccountForStudent(studentId, password) {
+// A student without an email needs one here: `newEmail` (already normalized) is saved on the
+// student and used as the login.
+export async function createAccountForStudent(studentId, password, newEmail) {
   const student = await Student.findByPk(studentId);
   if (!student) throw httpError("Student not found.", 404);
 
@@ -135,9 +137,18 @@ export async function createAccountForStudent(studentId, password) {
     throw httpError("This student already has a login.", 409);
   }
 
-  const email = await normalizeLoginEmail(student.email);
+  if (!student.email && !newEmail) {
+    throw httpError("This student has no email address. Enter an email to create a login.", 400);
+  }
+
+  const email = await normalizeLoginEmail(student.email || newEmail);
   if (!email) {
     throw httpError("The student's email address cannot be used for a login.", 400);
+  }
+
+  if (!student.email) {
+    const taken = await Student.findOne({ where: { email: newEmail } });
+    if (taken) throw httpError("A student with this email already exists.", 409);
   }
 
   await assertLoginEmailFree(
@@ -154,7 +165,7 @@ export async function createAccountForStudent(studentId, password) {
         { firstName: student.firstName, lastName: student.lastName, email, password: hashed, role: "student" },
         { transaction }
       );
-      await student.update({ userId: user.id }, { transaction });
+      await student.update({ userId: user.id, ...(student.email ? {} : { email: newEmail }) }, { transaction });
     });
 
     return accountResult(student, email, password, plain);

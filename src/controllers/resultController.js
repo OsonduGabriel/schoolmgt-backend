@@ -4,13 +4,16 @@ import {
   updateResult,
   deleteResult,
   getStudentTranscript,
-  generateReportCard
+  generateReportCard,
+  getMarksSheet,
+  saveMarksBulk,
+  getClassSummary
 } from "../services/resultService.js";
 
 // Record a student's result
 export const create = async (req, res, next) => {
   try {
-    const result = await recordResult(req.body);
+    const result = await recordResult(req.body, req.user);
 
     return res.status(201).json({
       success: true,
@@ -39,7 +42,7 @@ export const getById = async (req, res, next) => {
 // Update a result
 export const update = async (req, res, next) => {
   try {
-    const result = await updateResult(req.params.id, req.body);
+    const result = await updateResult(req.params.id, req.body, req.user);
 
     return res.status(200).json({
       success: true,
@@ -91,6 +94,42 @@ export const getReportCard = async (req, res, next) => {
       success: true,
       data: reportCard
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Marks-entry sheet for one class, subject, term and session
+export const sheet = async (req, res, next) => {
+  try {
+    const { classId, subjectId, term, session } = req.query;
+    const data = await getMarksSheet({ classId, subjectId, term, session }, req.user);
+
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Save many students' marks for one subject at once
+export const bulk = async (req, res, next) => {
+  try {
+    const { classId, subjectId, term, session, records } = req.body;
+    const data = await saveMarksBulk({ classId, subjectId, term, session, records }, req.user);
+
+    return res.status(200).json({ success: true, message: "Marks saved.", data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Class results with totals, averages and positions
+export const classSummary = async (req, res, next) => {
+  try {
+    const { classId, term, session } = req.query;
+    const data = await getClassSummary({ classId, term, session });
+
+    return res.status(200).json({ success: true, data });
   } catch (error) {
     next(error);
   }

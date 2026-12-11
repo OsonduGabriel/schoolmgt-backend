@@ -209,6 +209,70 @@
  *         description: User is not authorized to view the report card
  *       404:
  *         description: Student not found or no results found for the selected term and session
+ *
+ * /api/v1/results/bulk:
+ *   post:
+ *     summary: Save the marks of one subject for a class (admin, assigned teacher)
+ *     description: >
+ *       Creates or updates up to 200 results in one transaction. A teacher may only
+ *       do this for a subject and class they are assigned to (403 otherwise).
+ *       Total, grade and remark are calculated by the server.
+ *     tags:
+ *       - Results
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [classId, subjectId, term, session, records]
+ *             properties:
+ *               classId: { type: string, format: uuid }
+ *               subjectId: { type: string, format: uuid }
+ *               term: { type: string, enum: ["First Term", "Second Term", "Third Term"] }
+ *               session: { type: string, example: "2026/2027" }
+ *               records:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     studentId: { type: string, format: uuid }
+ *                     caScore: { type: number, minimum: 0, maximum: 40 }
+ *                     examScore: { type: number, minimum: 0, maximum: 60 }
+ *     responses:
+ *       200:
+ *         description: "Saved. Returns { created, updated, unchanged }"
+ *       400:
+ *         description: A student is not in this class, or invalid marks
+ *       403:
+ *         description: Teacher is not assigned to this subject in this class
+ *
+ * /api/v1/results/sheet:
+ *   get:
+ *     summary: Marks-entry sheet for a class, subject, term and session (admin, assigned teacher)
+ *     tags:
+ *       - Results
+ *     parameters:
+ *       - { in: query, name: classId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: query, name: subjectId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: query, name: term, required: true, schema: { type: string } }
+ *       - { in: query, name: session, required: true, schema: { type: string, example: "2026/2027" } }
+ *     responses:
+ *       200:
+ *         description: Every student of the class with their result (null when none yet)
+ *
+ * /api/v1/results/class-summary:
+ *   get:
+ *     summary: Class results with totals, averages and positions (admin)
+ *     tags:
+ *       - Results
+ *     parameters:
+ *       - { in: query, name: classId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: query, name: term, required: true, schema: { type: string } }
+ *       - { in: query, name: session, required: true, schema: { type: string, example: "2026/2027" } }
+ *     responses:
+ *       200:
+ *         description: One row per student with a score per subject, total, average and position
  */
 
 
@@ -219,14 +283,20 @@ import {
   update,
   remove,
   getTranscript,
-  getReportCard
+  getReportCard,
+  sheet,
+  bulk,
+  classSummary
 } from "../controllers/resultController.js";
 import {
   createResultValidator,
   updateResultValidator,
   idParamValidator,
   transcriptParamValidator,
-  reportCardParamValidator
+  reportCardParamValidator,
+  sheetQueryValidator,
+  classSummaryQueryValidator,
+  bulkResultValidator
 } from "../validators/resultValidator.js";
 import { validateRequest } from "../middleware/validationMiddleware.js";
 import { authenticateUser } from "../middleware/authMiddleware.js";
@@ -248,6 +318,34 @@ router.post(
   createResultValidator,
   validateRequest,
   create
+);
+
+// Save many students' marks for one subject at once (admin: any class, teacher: assigned ones).
+// Must stay above "/:id".
+router.post(
+  "/bulk",
+  authorizeRoles("admin", "teacher"),
+  bulkResultValidator,
+  validateRequest,
+  bulk
+);
+
+// Marks-entry sheet: a class's students with their mark for one subject, term and session
+router.get(
+  "/sheet",
+  authorizeRoles("admin", "teacher"),
+  sheetQueryValidator,
+  validateRequest,
+  sheet
+);
+
+// Class results with totals, averages and positions (admin)
+router.get(
+  "/class-summary",
+  authorizeRoles("admin"),
+  classSummaryQueryValidator,
+  validateRequest,
+  classSummary
 );
 
 // Get, update and delete a result

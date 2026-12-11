@@ -65,6 +65,10 @@ async function startServer() {
 
     // Create tables (development only)
     await sequelize.sync({ alter: true });
+
+    // sync never removes an index that left the model. This one used to forbid two
+    // teachers teaching the same subject in the same class; drop it if it still exists.
+    await sequelize.query('DROP INDEX IF EXISTS "teaching_assignments_school_class_subject_unique"');
     console.log("Models synchronized.");
 
     app.listen(PORT, "0.0.0.0", () => {

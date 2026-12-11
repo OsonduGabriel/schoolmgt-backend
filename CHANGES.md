@@ -1,3 +1,10 @@
+# Results, co-teaching and optional student email
+
+* Results: `GET /results/sheet`, `POST /results/bulk`, `GET /results/class-summary`. Teachers can only enter or change marks for subjects and classes they are assigned to (this also applies to `POST /results` and `PUT /results/:id`).
+* Co-teaching: several teachers may now teach the same subject in the same class. The old unique index is dropped automatically at startup.
+* Student `email` is optional (the column becomes nullable on the next startup). Logins still need an email.
+* `report-card?notify=true` returns a clear 400 when the student has no email.
+
 # Teaching assignments and teacher accounts
 
 * New table `teaching_assignments` (teacher + subject + class, unique per school class and subject). Created automatically by the startup `sync`; no script is needed.
