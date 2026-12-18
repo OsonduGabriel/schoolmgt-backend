@@ -425,6 +425,8 @@ Example:
 
 # Attendance Endpoints
 
+> **Teachers** can only use attendance for classes where they have a teaching assignment (any subject). Other classes return 403; `GET /attendance` without `classId` returns only their own classes' records. Admins are not restricted. `DELETE` is admin only.
+
 ## Mark Attendance
 
 **POST**

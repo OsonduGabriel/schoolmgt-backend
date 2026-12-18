@@ -1,3 +1,10 @@
+# Teacher attendance limited to assigned classes
+
+* A teacher may mark, read and correct attendance only for students in classes where they have a teaching assignment (any subject). Admins are unchanged.
+* `POST /attendance`, `POST /attendance/bulk`, `GET /attendance/:id`, `GET /attendance/student/:studentId`, `PUT /attendance/:id`: 403 when a student is outside the teacher's classes (404 for unknown students first). A bulk request with one outside student saves nothing.
+* `GET /attendance`: 403 for `?classId=` outside the teacher's classes; without `classId` a teacher only receives records of their own classes (empty list when they have no assignments).
+* `DELETE /attendance/:id` stays admin only. No schema change, no script, no new dependency.
+
 # Results, co-teaching and optional student email
 
 * Results: `GET /results/sheet`, `POST /results/bulk`, `GET /results/class-summary`. Teachers can only enter or change marks for subjects and classes they are assigned to (this also applies to `POST /results` and `PUT /results/:id`).

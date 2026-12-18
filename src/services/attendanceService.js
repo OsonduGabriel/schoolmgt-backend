@@ -1,19 +1,17 @@
 import Attendance from "../models/attendanceModel.js";
 import Student from "../models/studentModel.js";
 import sequelize from "../config/database.js";
+import {
+  getAttendanceClassScope,
+  assertCanUseStudentsAttendance,
+} from "./teachingAssignmentService.js";
 
 // Mark attendance
-export async function createAttendance(attendanceData) {
+export async function createAttendance(attendanceData, actor) {
   const { studentId, date } = attendanceData;
 
-  // Ensure the student exists
-  const student = await Student.findByPk(studentId);
-
-  if (!student) {
-    const error = new Error("Student not found.");
-    error.statusCode = 404;
-    throw error;
-  }
+  // 404 if the student does not exist, 403 if a teacher is not assigned to the student's class
+  await assertCanUseStudentsAttendance(actor, [studentId]);
 
   // Prevent duplicate attendance for the same date
   const existingAttendance = await Attendance.findOne({ where: {studentId, date}});
@@ -28,7 +26,7 @@ export async function createAttendance(attendanceData) {
 }
 
 // Get attendance records, optionally filtered by class and/or date
-export async function getAllAttendance({ classId, date } = {}) {
+export async function getAllAttendance({ classId, date } = {}, actor) {
   const where = {};
   if (date) where.date = date;
 
@@ -37,9 +35,21 @@ export async function getAllAttendance({ classId, date } = {}) {
     attributes: ["id", "firstName", "lastName", "admissionNumber", "classId"],
   };
 
-  // Filtering by class means joining on Student and keeping only matching rows
+  // A teacher only ever sees the classes they are assigned to.
+  const scope = await getAttendanceClassScope(actor);
+
   if (classId) {
+    if (scope && !scope.includes(classId)) {
+      const error = new Error("You are not assigned to teach in this class.");
+      error.statusCode = 403;
+      throw error;
+    }
+    // Filtering by class means joining on Student and keeping only matching rows
     studentInclude.where = { classId };
+    studentInclude.required = true;
+  } else if (scope) {
+    if (scope.length === 0) return [];
+    studentInclude.where = { classId: scope };
     studentInclude.required = true;
   }
 
@@ -52,21 +62,14 @@ export async function getAllAttendance({ classId, date } = {}) {
 
 // Mark (or correct) attendance for many students on one date, atomically.
 // Existing records for that date are updated, missing ones are created.
-export async function bulkMarkAttendance({ date, records }) {
+export async function bulkMarkAttendance({ date, records }, actor) {
   // If a student appears twice, the last entry wins
   const latest = new Map(records.map((r) => [r.studentId, r.status]));
   const studentIds = [...latest.keys()];
 
-  const students = await Student.findAll({
-    where: { id: studentIds },
-    attributes: ["id"],
-  });
-
-  if (students.length !== studentIds.length) {
-    const error = new Error("One or more students were not found.");
-    error.statusCode = 404;
-    throw error;
-  }
+  // 404 for unknown students, 403 if any student is outside the teacher's classes.
+  // Nothing is saved unless every student passes.
+  await assertCanUseStudentsAttendance(actor, studentIds);
 
   return await sequelize.transaction(async (transaction) => {
     const existing = await Attendance.findAll({
@@ -100,8 +103,8 @@ export async function bulkMarkAttendance({ date, records }) {
 }
 
 // Get attendance by ID
-export async function getAttendanceById(id) {
-  return await Attendance.findByPk(id, {
+export async function getAttendanceById(id, actor) {
+  const record = await Attendance.findByPk(id, {
     include: [
         {
             model: Student,
@@ -110,14 +113,22 @@ export async function getAttendanceById(id) {
             "firstName",
             "lastName",
             "admissionNumber",
+            "classId",
             ]
         }
     ]
   });
+
+  if (record) await assertCanUseStudentsAttendance(actor, [record.studentId]);
+  return record;
 }
 
 // Get attendance history for one student
-export async function getAttendanceByStudent(studentId) {
+export async function getAttendanceByStudent(studentId, actor) {
+  // Admins keep the old behaviour (an unknown id just returns an empty list).
+  // A teacher must be assigned to the student's class.
+  if (actor.role !== "admin") await assertCanUseStudentsAttendance(actor, [studentId]);
+
   return await Attendance.findAll({
     where: {
       studentId,
@@ -127,7 +138,7 @@ export async function getAttendanceByStudent(studentId) {
 }
 
 // Update attendance
-export async function updateAttendance(id, updatedData) {
+export async function updateAttendance(id, updatedData, actor) {
   const attendance = await Attendance.findByPk(id);
 
   if (!attendance) {
@@ -135,6 +146,8 @@ export async function updateAttendance(id, updatedData) {
     error.statusCode = 404;
     throw error;
   }
+
+  await assertCanUseStudentsAttendance(actor, [attendance.studentId]);
 
   // Only the status and the date may change. studentId is never accepted here:
   // moving a record to another student could point it at another school.

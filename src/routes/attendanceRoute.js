@@ -24,7 +24,7 @@
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Only administrators and teachers can mark attendance
+ *         description: Only administrators and teachers can mark attendance; a teacher must be assigned to the student's class
  *       404:
  *         description: Student not found
  *       409:
@@ -56,7 +56,7 @@
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Only administrators and teachers can view attendance
+ *         description: Only administrators and teachers can view attendance; a teacher can only request classes they are assigned to (without classId a teacher receives only their own classes' records)
  *
  * /api/v1/attendance/bulk:
  *   post:
@@ -98,7 +98,7 @@
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Only administrators and teachers can mark attendance
+ *         description: Only administrators and teachers can mark attendance; for a teacher, every student must be in an assigned class (otherwise nothing is saved)
  *       404:
  *         description: One or more students not found
  *
@@ -139,7 +139,7 @@
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Only administrators and teachers can view attendance
+ *         description: Only administrators and teachers can view attendance; a teacher must be assigned to the student's class
  *       404:
  *         description: Student not found
  *
@@ -164,7 +164,7 @@
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Only administrators and teachers can view attendance
+ *         description: Only administrators and teachers can view attendance; a teacher must be assigned to the student's class
  *       404:
  *         description: Attendance record not found
  *
@@ -196,7 +196,7 @@
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Only administrators and teachers can update attendance
+ *         description: Only administrators and teachers can update attendance; a teacher must be assigned to the student's class
  *       404:
  *         description: Attendance record not found
  *

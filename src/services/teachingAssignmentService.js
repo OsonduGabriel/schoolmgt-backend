@@ -1,4 +1,4 @@
-import { TeachingAssignment, Teacher, Subject, SchoolClass, User } from "../models/index.js";
+import { TeachingAssignment, Teacher, Subject, SchoolClass, User, Student } from "../models/index.js";
 import sequelize from "../config/database.js";
 
 function httpError(message, statusCode) {
@@ -102,5 +102,44 @@ export async function assertCanHandleResults(actor, subjectId, classId) {
 
   if (!allowed) {
     throw httpError("You are not assigned to teach this subject in this class.", 403);
+  }
+}
+
+// ---- Attendance scoping -------------------------------------------------
+// A teacher may work with attendance only for classes where they have at least
+// one teaching assignment (any subject). Admins are not restricted.
+
+// null  -> no restriction (admin)
+// [ids] -> the only class ids this actor may use (empty for a teacher with no assignments)
+export async function getAttendanceClassScope(actor) {
+  if (actor.role === "admin") return null;
+
+  const teacher = await Teacher.findOne({ where: { userId: actor.id }, attributes: ["id"] });
+  if (!teacher) return [];
+
+  const rows = await TeachingAssignment.findAll({
+    where: { teacherId: teacher.id },
+    attributes: ["classId"],
+  });
+  return [...new Set(rows.map((r) => r.classId))];
+}
+
+// Every student must belong to a class the actor may use. Unknown students are a 404
+// (checked first), a student in another class is a 403.
+export async function assertCanUseStudentsAttendance(actor, studentIds) {
+  const ids = [...new Set(studentIds)];
+  const students = await Student.findAll({ where: { id: ids }, attributes: ["id", "classId"] });
+  if (students.length !== ids.length) {
+    throw httpError(ids.length === 1 ? "Student not found." : "One or more students were not found.", 404);
+  }
+
+  const scope = await getAttendanceClassScope(actor);
+  if (scope && students.some((s) => !scope.includes(s.classId))) {
+    throw httpError(
+      ids.length === 1
+        ? "You are not assigned to teach this student's class."
+        : "One or more students are not in a class you are assigned to.",
+      403
+    );
   }
 }

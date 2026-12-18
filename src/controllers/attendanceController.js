@@ -12,7 +12,7 @@ import {
 // Mark attendance
 export const create = async (req, res, next) => {
   try {
-    const attendance = await createAttendance(req.body);
+    const attendance = await createAttendance(req.body, req.user);
 
     return res.status(201).json({
       success: true,
@@ -27,7 +27,7 @@ export const create = async (req, res, next) => {
 // Mark attendance for many students on one date
 export const createBulk = async (req, res, next) => {
   try {
-    const summary = await bulkMarkAttendance(req.body);
+    const summary = await bulkMarkAttendance(req.body, req.user);
 
     return res.status(200).json({
       success: true,
@@ -42,10 +42,10 @@ export const createBulk = async (req, res, next) => {
 // Get attendance records (optional ?classId= and ?date= filters)
 export const getAll = async (req, res, next) => {
   try {
-    const attendance = await getAllAttendance({
-      classId: req.query.classId,
-      date: req.query.date,
-    });
+    const attendance = await getAllAttendance(
+      { classId: req.query.classId, date: req.query.date },
+      req.user
+    );
 
     return res.status(200).json({
       success: true,
@@ -59,7 +59,7 @@ export const getAll = async (req, res, next) => {
 // Get attendance by ID
 export const getById = async (req, res, next) => {
   try {
-    const attendance = await getAttendanceById(req.params.id);
+    const attendance = await getAttendanceById(req.params.id, req.user);
 
     if (!attendance) {
       const error = new Error("Attendance record not found.");
@@ -79,7 +79,7 @@ export const getById = async (req, res, next) => {
 // Get attendance history for a student
 export const getByStudent = async (req, res, next) => {
   try {
-    const attendance = await getAttendanceByStudent(req.params.studentId);
+    const attendance = await getAttendanceByStudent(req.params.studentId, req.user);
 
     return res.status(200).json({
       success: true,
@@ -93,7 +93,7 @@ export const getByStudent = async (req, res, next) => {
 // Update attendance
 export const update = async (req, res, next) => {
   try {
-    const attendance = await updateAttendance(req.params.id, req.body);
+    const attendance = await updateAttendance(req.params.id, req.body, req.user);
 
     return res.status(200).json({
       success: true,
