@@ -23,6 +23,7 @@ export function buildStudentReportData({
   row,                // the student's row of summary.rows
   teachersBySubject = new Map(),
   remarks = null,     // { teacherRemark, principalRemark }
+  termDetail = null,  // { issuedAt, issuedOn, resumesOn } the admin entered for this term (optional)
   issuedOn = new Date().toISOString().slice(0, 10),
 }) {
   const subjects = summary.subjects.map((s) => {
@@ -67,7 +68,13 @@ export function buildStudentReportData({
 
   return {
     school: school ? { ...school, motto: school.motto ?? null } : null,
-    term: { name: term, session, resumesOn: null, issuedOn, issuedAt: null },
+    term: {
+      name: term,
+      session,
+      resumesOn: termDetail?.resumesOn || null,
+      issuedOn: termDetail?.issuedOn || issuedOn,
+      issuedAt: termDetail?.issuedAt || null,
+    },
     student: {
       id: student.id,
       firstName: student.firstName,

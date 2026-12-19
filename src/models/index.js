@@ -12,12 +12,13 @@ import GradingScheme from "./gradingSchemeModel.js";
 import Assessment from "./assessmentModel.js";
 import ClassSubject from "./classSubjectModel.js";
 import Mark from "./markModel.js";
+import TermDetail from "./termDetailModel.js";
 
 
 // school - everything else 1:N
 // Every record below belongs to exactly one school. Deleting a school removes
 // all of its data (the super admin delete flow guards this).
-for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark]) {
+for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail]) {
   School.hasMany(Model, { foreignKey: "schoolId", onDelete: "CASCADE" });
   Model.belongsTo(School, { foreignKey: "schoolId" });
 }
@@ -164,4 +165,5 @@ export {
   Assessment,
   ClassSubject,
   Mark,
+  TermDetail,
 };

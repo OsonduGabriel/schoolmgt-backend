@@ -1,5 +1,5 @@
 import { Op } from "sequelize";
-import { Student, SchoolClass, School, ReportRemark, TeachingAssignment, Teacher, User } from "../models/index.js";
+import { Student, SchoolClass, School, ReportRemark, TermDetail, TeachingAssignment, Teacher, User } from "../models/index.js";
 import { getScheme } from "./gradingService.js";
 import { getClassSummary } from "./markService.js";
 import { buildStudentReportData } from "../utils/reportData.js";
@@ -46,16 +46,17 @@ export async function getStudentReportData(studentId, term, session) {
   const row = summary.rows.find((r) => r.studentId === student.id);
   if (!row) throw httpError("Student not found in the class.", 404);
 
-  const [scheme, school, teachersBySubject, remarks] = await Promise.all([
+  const [scheme, school, teachersBySubject, remarks, termDetail] = await Promise.all([
     getScheme(),
     schoolInfo(student.schoolId),
     teachersOfClass(student.classId),
     ReportRemark.findOne({ where: { studentId, term, session } }),
+    TermDetail.findOne({ where: { term, session } }),
   ]);
 
   return buildStudentReportData({
     school, student, className: classLabel(student.SchoolClass), term, session,
-    scheme, summary, row, teachersBySubject, remarks,
+    scheme, summary, row, teachersBySubject, remarks, termDetail,
   });
 }
 
@@ -69,18 +70,19 @@ export async function getClassReportData(classId, term, session) {
   const students = studentIds.length ? await Student.findAll({ where: { id: { [Op.in]: studentIds } } }) : [];
   const studentById = new Map(students.map((s) => [s.id, s]));
 
-  const [scheme, school, teachersBySubject, remarkRows] = await Promise.all([
+  const [scheme, school, teachersBySubject, remarkRows, termDetail] = await Promise.all([
     getScheme(),
     schoolInfo(schoolClass.schoolId),
     teachersOfClass(classId),
     studentIds.length ? ReportRemark.findAll({ where: { term, session, studentId: { [Op.in]: studentIds } } }) : [],
+    TermDetail.findOne({ where: { term, session } }),
   ]);
   const remarksById = new Map(remarkRows.map((r) => [r.studentId, r]));
 
   const cards = summary.rows.map((row) =>
     buildStudentReportData({
       school, student: studentById.get(row.studentId), className: classLabel(schoolClass), term, session,
-      scheme, summary, row, teachersBySubject, remarks: remarksById.get(row.studentId),
+      scheme, summary, row, teachersBySubject, remarks: remarksById.get(row.studentId), termDetail,
     })
   );
 

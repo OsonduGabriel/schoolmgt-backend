@@ -89,3 +89,13 @@ test("legend data, profile and blank discipline", () => {
   assert.equal(c.profile.studentsWithResults, 3);
   assert.deepEqual(Object.values(c.discipline), [null, null, null, null, null]);
 });
+
+test("term details entered by the admin reach every card; without them the old defaults stay", () => {
+  const plain = card("a");
+  assert.deepEqual([plain.term.issuedAt, plain.term.resumesOn, plain.term.issuedOn], [null, null, "2026-12-19"]);
+  const detail = { issuedAt: "Mutengene", issuedOn: "2026-12-18", resumesOn: "2027-01-05" };
+  const withDetail = card("b", { termDetail: detail });
+  assert.deepEqual([withDetail.term.issuedAt, withDetail.term.resumesOn, withDetail.term.issuedOn], ["Mutengene", "2027-01-05", "2026-12-18"]);
+  const partial = card("c", { termDetail: { issuedAt: "Buea", issuedOn: null, resumesOn: null } });
+  assert.deepEqual([partial.term.issuedAt, partial.term.resumesOn, partial.term.issuedOn], ["Buea", null, "2026-12-19"], "a missing issue date falls back to today");
+});

@@ -1,3 +1,10 @@
+# Term details printed on every report card (place issued, date issued, school resumes on)
+
+* New table `term_details` (one row per school, term and session; created by the startup `sync`, no script, no new dependency). New endpoints: `GET /term-details?term&session` (admin, teacher) and `PUT /term-details` (admin; body `{ term, session, issuedAt?, issuedOn?, resumesOn? }`; dates are `YYYY-MM-DD`; a field that is left out is unchanged, `null` or an empty text clears it; `issuedAt` at most 100 characters).
+* `GET /report-data/...` (single card and class batch) now fills `term.issuedAt`, `term.issuedOn` and `term.resumesOn` from it, so one entry reaches every card of the term. Without a saved issue date `term.issuedOn` is still today's date; `issuedAt` and `resumesOn` stay `null`.
+* The old `GET /results/report-card/...` is unchanged.
+* Tests: 1 new unit test in `tests/reportData.test.js` (6 in all) and `tests/termDetail.integration.test.js` (6 checks: nulls, save and read back, effect on single card, student's own card and class batch, partial update and clearing, validation and roles, another school isolated).
+
 # Report-card data from the grading scheme (step 2 of template-driven report cards)
 
 * New endpoints, read only, no schema change, no script, no new dependency: `GET /report-data/:studentId/:term/:session` (admin, teacher, and a student for their own card only) and `GET /report-data/class?classId&term&session` (admin; one card per student, ordered by position, students without marks last, for a batch print). 409 when the school has no grading scheme (or the student has no class), 404 for another school's student or class.
