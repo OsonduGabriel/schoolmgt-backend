@@ -7,7 +7,9 @@ import {
   generateReportCard,
   getMarksSheet,
   saveMarksBulk,
-  getClassSummary
+  getClassSummary,
+  getRemarksSheet,
+  saveRemarksBulk
 } from "../services/resultService.js";
 
 // Record a student's result
@@ -130,6 +132,30 @@ export const classSummary = async (req, res, next) => {
     const data = await getClassSummary({ classId, term, session });
 
     return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Report card remarks of a class for one term and session
+export const remarksSheet = async (req, res, next) => {
+  try {
+    const { classId, term, session } = req.query;
+    const data = await getRemarksSheet({ classId, term, session }, req.user);
+
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Save teacher / principal remarks for (part of) a class
+export const saveRemarks = async (req, res, next) => {
+  try {
+    const { classId, term, session, records } = req.body;
+    const data = await saveRemarksBulk({ classId, term, session, records }, req.user);
+
+    return res.status(200).json({ success: true, message: "Remarks saved.", data });
   } catch (error) {
     next(error);
   }

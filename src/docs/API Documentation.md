@@ -682,6 +682,8 @@ Notes:
 | GET | `/api/v1/results/class-summary?classId=&term=&session=` | Admin | One row per student with a total and grade per subject, the overall total, the average and the position (equal averages share a position). |
 | POST / PUT | `/api/v1/results`, `/api/v1/results/:id` | Admin, assigned Teacher | Single result create / update. |
 | GET | `/api/v1/results/report-card/:studentId/:term/:session` | Admin, Teacher, own Student | Report card. `?notify=true` emails it and returns 400 when the student has no email. |
+| GET | `/api/v1/results/remarks?classId&term&session` | Admin, Teacher of that class | Every student of the class with `teacherRemark` and `principalRemark` (empty text when none). |
+| PUT | `/api/v1/results/remarks` | Admin, Teacher of that class | Body `{ classId, term, session, records: [{ studentId, teacherRemark?, principalRemark? }] }`, up to 200 students, 500 characters per remark. A missing field is not changed, an empty text clears it. Teachers may only send `teacherRemark` (403 otherwise). Returns `{ saved }`. |
 
 Notes:
 

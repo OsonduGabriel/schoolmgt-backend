@@ -65,3 +65,28 @@ export const bulkResultValidator = [
   body("records.*.caScore").isFloat({ min: 0, max: 40 }).withMessage("CA score must be between 0 and 40."),
   body("records.*.examScore").isFloat({ min: 0, max: 60 }).withMessage("Exam score must be between 0 and 60."),
 ];
+
+// GET /results/remarks
+export const remarksQueryValidator = [
+  query("classId").isUUID().withMessage("A valid class is required."),
+  termRule(query),
+  sessionRule(query),
+];
+
+// PUT /results/remarks
+const remarkText = (field) =>
+  body(`records.*.${field}`)
+    .optional()
+    .isString().withMessage("A remark must be text.")
+    .bail()
+    .isLength({ max: 500 }).withMessage("A remark can have at most 500 characters.");
+
+export const saveRemarksValidator = [
+  body("classId").isUUID().withMessage("A valid class is required."),
+  termRule(body),
+  sessionRule(body),
+  body("records").isArray({ min: 1, max: 200 }).withMessage("Send between 1 and 200 students."),
+  body("records.*.studentId").isUUID().withMessage("Every remark needs a valid student."),
+  remarkText("teacherRemark"),
+  remarkText("principalRemark"),
+];

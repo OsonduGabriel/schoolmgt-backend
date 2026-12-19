@@ -1,3 +1,10 @@
+# Report card extras: position, class size, remarks, transcript
+
+* `GET /results/report-card/:studentId/:term/:session` now also returns the student's gender, date of birth and class, the school (name, address, phone), the teachers of each subject, `rank` in every subject, `total`, `maxTotal`, `averageGrade`, `averageRemark`, `passed`, `passedSubjects`, `passMark` (40), `gradingScale`, `classSize`, `position` (equal averages share a position), `classProfile` (class average, highest, lowest, % passed) and the saved `teacherRemark` and `principalRemark`. Existing fields are unchanged.
+* New table `report_remarks` (one row per student, term and session), created by the startup `sync`; no script is needed. New endpoints: `GET /results/remarks?classId&term&session` and `PUT /results/remarks` (up to 200 students, all or nothing, 500 characters per remark). Admins write both remarks. A teacher may only write the teacher's remark, only for classes they are assigned to (403 otherwise).
+* `GET /results/transcript/:studentId` keeps `results` and adds `school`, student details, `terms` (one entry per session and term with subjects, total, `maxTotal`, average and `passedSubjects`), `overallAverage` and `passMark`.
+* Fix: `calculateGrade` no longer crashes on totals between two bands (for example CA 30 + exam 39.5 = 69.5, which used to return a 500). Whole-number totals grade exactly as before.
+
 # Teacher attendance limited to assigned classes
 
 * A teacher may mark, read and correct attendance only for students in classes where they have a teaching assignment (any subject). Admins are unchanged.

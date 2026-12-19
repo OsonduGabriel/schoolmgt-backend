@@ -273,6 +273,55 @@
  *     responses:
  *       200:
  *         description: One row per student with a score per subject, total, average and position
+ *
+ * /api/v1/results/remarks:
+ *   get:
+ *     summary: Teacher and principal remarks of a class for a term (admin, assigned teacher)
+ *     tags:
+ *       - Results
+ *     parameters:
+ *       - { in: query, name: classId, required: true, schema: { type: string, format: uuid } }
+ *       - { in: query, name: term, required: true, schema: { type: string } }
+ *       - { in: query, name: session, required: true, schema: { type: string, example: "2026/2027" } }
+ *     responses:
+ *       200:
+ *         description: Every student of the class with teacherRemark and principalRemark (empty text when none)
+ *       403:
+ *         description: Teacher is not assigned to this class
+ *   put:
+ *     summary: Save remarks for (part of) a class
+ *     description: >
+ *       Up to 200 students, all or nothing. A field that is left out is not changed; an empty
+ *       text clears it. A teacher may only send teacherRemark and only for a class they teach;
+ *       principalRemark is admin only (403 for teachers). Each remark has at most 500 characters.
+ *     tags:
+ *       - Results
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [classId, term, session, records]
+ *             properties:
+ *               classId: { type: string, format: uuid }
+ *               term: { type: string, enum: ["First Term", "Second Term", "Third Term"] }
+ *               session: { type: string, example: "2026/2027" }
+ *               records:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     studentId: { type: string, format: uuid }
+ *                     teacherRemark: { type: string, maxLength: 500 }
+ *                     principalRemark: { type: string, maxLength: 500 }
+ *     responses:
+ *       200:
+ *         description: "Saved. Returns { saved }"
+ *       400:
+ *         description: A student is not in this class, or a remark is too long
+ *       403:
+ *         description: Not allowed (class not taught by the teacher, or a teacher sent principalRemark)
  */
 
 
@@ -286,7 +335,9 @@ import {
   getReportCard,
   sheet,
   bulk,
-  classSummary
+  classSummary,
+  remarksSheet,
+  saveRemarks
 } from "../controllers/resultController.js";
 import {
   createResultValidator,
@@ -296,7 +347,9 @@ import {
   reportCardParamValidator,
   sheetQueryValidator,
   classSummaryQueryValidator,
-  bulkResultValidator
+  bulkResultValidator,
+  remarksQueryValidator,
+  saveRemarksValidator
 } from "../validators/resultValidator.js";
 import { validateRequest } from "../middleware/validationMiddleware.js";
 import { authenticateUser } from "../middleware/authMiddleware.js";
@@ -346,6 +399,24 @@ router.get(
   classSummaryQueryValidator,
   validateRequest,
   classSummary
+);
+
+// Report card remarks of a class: teachers (assigned classes) and admins read and write the
+// teacher's remark; only admins write the principal's remark. Must stay above "/:id".
+router.get(
+  "/remarks",
+  authorizeRoles("admin", "teacher"),
+  remarksQueryValidator,
+  validateRequest,
+  remarksSheet
+);
+
+router.put(
+  "/remarks",
+  authorizeRoles("admin", "teacher"),
+  saveRemarksValidator,
+  validateRequest,
+  saveRemarks
 );
 
 // Get, update and delete a result
