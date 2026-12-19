@@ -695,3 +695,24 @@ Notes:
 
 `email` can be left out (or blank) when creating a student. It is unique per school when present. A login needs an email: `POST /students/with-account` requires one, and `POST /students/:id/create-account` accepts an optional `email` for a student that has none (it is saved on the student).
 
+
+
+# Grading schemes, class subjects and marks (per-assessment)
+
+| Method | Endpoint | Role | Description |
+|--------|----------|------|-------------|
+| GET | `/api/v1/grading/scheme` | Admin, Teacher | The school's scheme with its assessments; `data` is `null` until set up. |
+| PUT | `/api/v1/grading/scheme` | Admin | Create or replace the scheme: `{ name, combineMethod: "average"|"sum", overallMax, passMark, subjectPassMark, honourRollMin?, subjectBands: [{minPercent,label}], overallBands: [...], assessments: [{ key, label, maxScore, term?, order? }] }`. One band must start at 0. An assessment with saved marks cannot be removed or lowered below a saved mark (409). |
+| GET | `/api/v1/grading/presets` | Admin | `frankvic` (SEQ1-SEQ6 /20, averaged, times the coefficient) and `ca_exam` (CA /40 + Exam /60). |
+| POST | `/api/v1/grading/scheme/preset` | Admin | `{ preset }` replaces the scheme with a preset. |
+| GET | `/api/v1/classes/:id/subjects` | Admin, Teacher | Every subject with `included`, `coefficient`, `groupName`, `order` for this class. |
+| PUT | `/api/v1/classes/:id/subjects` | Admin | `{ subjects: [{ subjectId, coefficient, groupName?, order? }] }` replaces the class's list. |
+| POST | `/api/v1/classes/:id/subjects/copy` | Admin | `{ fromClassId }` copies another class's list. |
+| GET | `/api/v1/marks/sheet?classId&subjectId&term&session` | Admin, assigned Teacher | Students with `scores` per assessment key and the calculated `average`, `total`, `percent`, `remark`, `passed`, `rank`. |
+| POST | `/api/v1/marks/bulk` | Admin, assigned Teacher | `{ classId, subjectId, term, session, records: [{ studentId, scores: { SEQ1: 14, SEQ2: null } }] }`, 1-200 records, all or nothing. A number saves, `null` clears. Returns `{ created, updated, unchanged, cleared }`. |
+| GET | `/api/v1/marks/class-summary?classId&term&session` | Admin | Full term calculation for the class (see CHANGES.md). Before the class's subject list is set up, every subject with marks counts once (`configured: false`). |
+
+Notes:
+
+* `average` is the average of the assessments (each scaled to `overallMax`) for the `average` method, or their sum for `sum`. `total` is that times the coefficient.
+* A subject with no scores for a student is left out of that student's totals and coefficient sum; it is not a zero.

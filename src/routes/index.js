@@ -9,6 +9,9 @@ import classRoutes from "./classRoute.js"
 import userRoutes from "./userRoute.js"
 import superRoutes from "./superRoute.js"
 import assignmentRoutes from "./assignmentRoute.js"
+import gradingRoutes from "./gradingRoute.js"
+import classSubjectRoutes from "./classSubjectRoute.js"
+import markRoutes from "./markRoute.js"
 
 const route = express.Router()
 
@@ -18,9 +21,12 @@ route.use("/attendance", attendanceRoutes)
 route.use("/subjects", subjectRoutes)
 route.use("/results", resultRoutes)
 route.use("/teachers", teacherRoutes)
+route.use("/classes", classSubjectRoutes)
 route.use("/classes", classRoutes)
 route.use("/users", userRoutes)
 route.use("/super", superRoutes)
 route.use("/assignments", assignmentRoutes)
+route.use("/grading", gradingRoutes)
+route.use("/marks", markRoutes)
 
 export default route

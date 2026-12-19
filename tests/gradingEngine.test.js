@@ -1,0 +1,152 @@
+// Run with: npm test   (node --test; no database needed)
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PRESETS } from "../src/utils/gradingPresets.js";
+import {
+  activeAssessments, computeSubject, buildClassSummary, pickBand, rankValues, subjectMax,
+} from "../src/utils/gradingEngine.js";
+
+const frankvic = PRESETS.frankvic;
+const caExam = PRESETS.ca_exam;
+const term1 = activeAssessments(frankvic.assessments, "First Term");
+
+test("assessments are chosen per term", () => {
+  assert.deepEqual(term1.map((a) => a.key), ["SEQ1", "SEQ2"]);
+  assert.deepEqual(activeAssessments(frankvic.assessments, "Second Term").map((a) => a.key), ["SEQ3", "SEQ4"]);
+  assert.deepEqual(activeAssessments(caExam.assessments, "Third Term").map((a) => a.key), ["CA", "EXAM"]);
+});
+
+test("average method: SEQ1 and SEQ2 /20 averaged, then times the coefficient", () => {
+  const r = computeSubject({ scheme: frankvic, assessments: term1, scores: { SEQ1: 14, SEQ2: 16 }, coefficient: 5 });
+  assert.equal(r.average, 15);
+  assert.equal(r.total, 75);
+  assert.equal(r.maxTotal, 100);
+  assert.equal(r.percent, 75);
+  assert.equal(r.remark, "CWA");
+  assert.equal(r.passed, true);
+});
+
+test("a missing sequence is skipped, not counted as zero", () => {
+  const r = computeSubject({ scheme: frankvic, assessments: term1, scores: { SEQ1: 6 }, coefficient: 2 });
+  assert.equal(r.average, 6);
+  assert.equal(r.total, 12);
+  assert.equal(r.passed, false);
+  assert.equal(r.scores.SEQ2, null);
+});
+
+test("no scores at all: no marks, nothing calculated", () => {
+  const r = computeSubject({ scheme: frankvic, assessments: term1, scores: {}, coefficient: 3 });
+  assert.equal(r.hasMarks, false);
+  assert.equal(r.total, null);
+  assert.equal(r.maxTotal, 60);
+});
+
+test("a score of 0 is a real mark", () => {
+  const r = computeSubject({ scheme: frankvic, assessments: term1, scores: { SEQ1: 0, SEQ2: 0 }, coefficient: 1 });
+  assert.equal(r.hasMarks, true);
+  assert.equal(r.average, 0);
+  assert.equal(r.remark, "CNA");
+});
+
+test("average method scales assessments with different maxima to overallMax", () => {
+  const scheme = { ...frankvic };
+  const assessments = [{ key: "A", maxScore: 10, order: 1 }, { key: "B", maxScore: 40, order: 2 }];
+  const r = computeSubject({ scheme, assessments, scores: { A: 5, B: 40 }, coefficient: 1 });
+  assert.equal(r.average, 15); // (50% + 100%) / 2 of 20
+});
+
+test("sum method: CA /40 + Exam /60 gives the old grades", () => {
+  const as = activeAssessments(caExam.assessments, "First Term");
+  assert.equal(subjectMax(caExam, as), 100);
+  const r = computeSubject({ scheme: caExam, assessments: as, scores: { CA: 25, EXAM: 45 } });
+  assert.equal(r.total, 70);
+  assert.equal(r.remark, "A");
+  const between = computeSubject({ scheme: caExam, assessments: as, scores: { CA: 30, EXAM: 39.5 } });
+  assert.equal(between.total, 69.5);
+  assert.equal(between.remark, "B");
+});
+
+test("bands pick the highest band reached", () => {
+  assert.equal(pickBand(frankvic.overallBands, 90), "EXCELLENT");
+  assert.equal(pickBand(frankvic.overallBands, 89.99), "VERY GOOD");
+  assert.equal(pickBand(frankvic.overallBands, 0), "VERY POOR");
+});
+
+test("equal values share a rank (1, 2, 2, 4)", () => {
+  const ranks = rankValues([{ id: "a", value: 10 }, { id: "b", value: 8 }, { id: "c", value: 8 }, { id: "d", value: 5 }]);
+  assert.deepEqual([...ranks.values()], [1, 2, 2, 4]);
+});
+
+// A small class worked out by hand
+const subjects = [
+  { subjectId: "eng", name: "ENGLISH", coefficient: 5, groupName: "ARTS", order: 1 },
+  { subjectId: "mat", name: "MATHS", coefficient: 5, groupName: "SCIENCE", order: 2 },
+  { subjectId: "pe", name: "PE", coefficient: 2, groupName: "OTHER", order: 3 },
+];
+const m = (studentId, subjectId, key, score) => ({ studentId, subjectId, key, score });
+const marks = [
+  m("A", "eng", "SEQ1", 14), m("A", "eng", "SEQ2", 16), m("A", "mat", "SEQ1", 10), m("A", "mat", "SEQ2", 12),
+  m("A", "pe", "SEQ1", 18), m("A", "pe", "SEQ2", 18),
+  m("B", "eng", "SEQ1", 12), m("B", "eng", "SEQ2", 10), m("B", "mat", "SEQ1", 14), m("B", "mat", "SEQ2", 14),
+  m("B", "pe", "SEQ1", 6),
+  m("C", "eng", "SEQ1", 15), m("C", "eng", "SEQ2", 15), m("C", "mat", "SEQ1", 8), m("C", "mat", "SEQ2", 9),
+];
+const summary = buildClassSummary({
+  scheme: frankvic, assessments: term1, subjects,
+  students: [{ id: "A" }, { id: "B" }, { id: "C" }, { id: "D" }], marks,
+});
+const row = (id) => summary.rows.find((r) => r.studentId === id);
+
+test("class summary: totals, average and the maximum", () => {
+  assert.equal(summary.subjectMax, 20);
+  assert.equal(summary.maxTotal, 240);
+  assert.equal(row("A").grandTotal, 166);
+  assert.equal(row("A").totalCoef, 12);
+  assert.equal(row("A").average, 13.83);
+  assert.equal(row("C").grandTotal, 117.5);
+  assert.equal(row("C").totalCoef, 10); // PE has no marks, so its coefficient is not counted
+  assert.equal(row("C").average, 11.75);
+});
+
+test("class summary: group totals", () => {
+  const arts = row("A").groups.find((g) => g.name === "ARTS");
+  assert.deepEqual(arts, { name: "ARTS", totalCoef: 5, totalMarks: 75, average: 15 });
+  const other = row("C").groups.find((g) => g.name === "OTHER");
+  assert.equal(other.average, null);
+});
+
+test("class summary: subject ranks share ties, unmarked students have none", () => {
+  assert.equal(row("A").subjectResults.eng.rank, 1);
+  assert.equal(row("C").subjectResults.eng.rank, 1);
+  assert.equal(row("B").subjectResults.eng.rank, 3);
+  assert.equal(row("B").subjectResults.mat.rank, 1);
+  assert.equal(row("C").subjectResults.pe.rank, null);
+  assert.equal(summary.subjects.find((s) => s.subjectId === "pe").rankedStudents, 2);
+});
+
+test("class summary: positions, passes, appreciation, honour roll", () => {
+  assert.deepEqual([row("A").position, row("C").position, row("B").position], [1, 2, 3]);
+  assert.equal(row("D").position, null);
+  assert.equal(row("D").hasResults, false);
+  assert.equal(row("A").appreciation, "AVERAGE");
+  assert.equal(row("A").honourRoll, true);
+  assert.equal(row("B").honourRoll, false);
+  assert.equal(row("C").passedSubjects, 1);
+  assert.deepEqual(row("C").weakSubjectIds, ["mat"]);
+  assert.equal(row("B").passed, true);
+});
+
+test("class summary: class profile ignores students without marks", () => {
+  assert.deepEqual(summary.profile, {
+    studentsWithResults: 3, average: 12.33, highest: 13.83, lowest: 11.42, percentPassed: 100,
+  });
+});
+
+test("equal averages share a position", () => {
+  const s = buildClassSummary({
+    scheme: frankvic, assessments: term1, subjects: [subjects[0]],
+    students: [{ id: "x" }, { id: "y" }, { id: "z" }],
+    marks: [m("x", "eng", "SEQ1", 10), m("y", "eng", "SEQ1", 10), m("z", "eng", "SEQ1", 5)],
+  });
+  assert.deepEqual(s.rows.map((r) => r.position), [1, 1, 3]);
+});

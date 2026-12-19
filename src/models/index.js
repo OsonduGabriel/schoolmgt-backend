@@ -8,12 +8,16 @@ import Result from "./resultModel.js";
 import School from "./schoolModel.js";
 import TeachingAssignment from "./teachingAssignmentModel.js";
 import ReportRemark from "./reportRemarkModel.js";
+import GradingScheme from "./gradingSchemeModel.js";
+import Assessment from "./assessmentModel.js";
+import ClassSubject from "./classSubjectModel.js";
+import Mark from "./markModel.js";
 
 
 // school - everything else 1:N
 // Every record below belongs to exactly one school. Deleting a school removes
 // all of its data (the super admin delete flow guards this).
-for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark]) {
+for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark]) {
   School.hasMany(Model, { foreignKey: "schoolId", onDelete: "CASCADE" });
   Model.belongsTo(School, { foreignKey: "schoolId" });
 }
@@ -126,6 +130,25 @@ Student.hasMany(ReportRemark, { foreignKey: "studentId", onDelete: "CASCADE" });
 ReportRemark.belongsTo(Student, { foreignKey: "studentId" });
 
 
+// grading scheme - assessments (SEQ1, SEQ2 ...); removed with the scheme
+GradingScheme.hasMany(Assessment, { foreignKey: "schemeId", as: "assessments", onDelete: "CASCADE" });
+Assessment.belongsTo(GradingScheme, { foreignKey: "schemeId", as: "scheme" });
+
+// class - subject (coefficient and group of a subject in one class); removed with either side
+SchoolClass.hasMany(ClassSubject, { foreignKey: "classId", as: "classSubjects", onDelete: "CASCADE" });
+ClassSubject.belongsTo(SchoolClass, { foreignKey: "classId", as: "class" });
+Subject.hasMany(ClassSubject, { foreignKey: "subjectId", as: "classSubjects", onDelete: "CASCADE" });
+ClassSubject.belongsTo(Subject, { foreignKey: "subjectId", as: "subject" });
+
+// marks: removed with the student, the subject or the assessment they belong to
+Student.hasMany(Mark, { foreignKey: "studentId", onDelete: "CASCADE" });
+Mark.belongsTo(Student, { foreignKey: "studentId" });
+Subject.hasMany(Mark, { foreignKey: "subjectId", onDelete: "CASCADE" });
+Mark.belongsTo(Subject, { foreignKey: "subjectId" });
+Assessment.hasMany(Mark, { foreignKey: "assessmentId", onDelete: "CASCADE" });
+Mark.belongsTo(Assessment, { foreignKey: "assessmentId", as: "assessment" });
+
+
 export {
   School,
   User,
@@ -137,4 +160,8 @@ export {
   Result,
   TeachingAssignment,
   ReportRemark,
+  GradingScheme,
+  Assessment,
+  ClassSubject,
+  Mark,
 };

@@ -1,3 +1,11 @@
+# Grading schemes, class coefficients and per-assessment marks (step 1 of template-driven report cards)
+
+* New tables (created by the startup `sync`, no script): `grading_schemes` (one per school), `assessments` (SEQ1, SEQ2 ... with a maximum and an optional term), `class_subjects` (coefficient, group and order of a subject in one class) and `marks` (one score per student, subject, assessment, term and session). The existing `results` table and `/results/*` endpoints are NOT changed.
+* `GET/PUT /grading/scheme`, `GET /grading/presets`, `POST /grading/scheme/preset` (presets `frankvic`: SEQ1-SEQ6 each /20, averaged then times the coefficient; `ca_exam`: CA /40 + Exam /60). An assessment with saved marks cannot be removed (409).
+* `GET/PUT /classes/:id/subjects`, `POST /classes/:id/subjects/copy`: coefficient, group (ARTS, SCIENCE, OTHER ...) and order per class.
+* `GET /marks/sheet`, `POST /marks/bulk` (all or nothing; null clears a score; a missing score is never counted as 0), `GET /marks/class-summary` (admin): subject average, total, remark and rank, group totals, grand total, average, position, passed subjects, appreciation, honour roll and class profile. Teachers are limited to their assigned subjects and classes.
+* All arithmetic is in `src/utils/gradingEngine.js` (pure, unit tested: `npm test`). `tests/grading.integration.test.js` runs against a running API on an empty test database (see the file header).
+
 # Report card extras: position, class size, remarks, transcript
 
 * `GET /results/report-card/:studentId/:term/:session` now also returns the student's gender, date of birth and class, the school (name, address, phone), the teachers of each subject, `rank` in every subject, `total`, `maxTotal`, `averageGrade`, `averageRemark`, `passed`, `passedSubjects`, `passMark` (40), `gradingScale`, `classSize`, `position` (equal averages share a position), `classProfile` (class average, highest, lowest, % passed) and the saved `teacherRemark` and `principalRemark`. Existing fields are unchanged.
