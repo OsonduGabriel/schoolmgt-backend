@@ -702,8 +702,8 @@ Notes:
 | Method | Endpoint | Role | Description |
 |--------|----------|------|-------------|
 | GET | `/api/v1/grading/scheme` | Admin, Teacher | The school's scheme with its assessments; `data` is `null` until set up. |
-| PUT | `/api/v1/grading/scheme` | Admin | Create or replace the scheme: `{ name, combineMethod: "average"|"sum", overallMax, passMark, subjectPassMark, honourRollMin?, subjectBands: [{minPercent,label}], overallBands: [...], assessments: [{ key, label, maxScore, term?, order? }] }`. One band must start at 0. An assessment with saved marks cannot be removed or lowered below a saved mark (409). |
-| GET | `/api/v1/grading/presets` | Admin | `frankvic` (SEQ1-SEQ6 /20, averaged, times the coefficient) and `ca_exam` (CA /40 + Exam /60). |
+| PUT | `/api/v1/grading/scheme` | Admin | Create or replace the scheme: `{ name, combineMethod: "average"|"sum", overallMax, passMark, subjectPassMark, honourRollMin?, subjectBands: [{minPercent,label}], subjectBandRules?: [{ minCoefficient?, maxCoefficient?, bands: [{minPercent,label}] }], overallBands: [...], assessments: [{ key, label, maxScore, term?, order? }] }`. One band must start at 0 (in `subjectBands`, in every rule and in `overallBands`). `subjectBandRules` gives different subject remark bands for some coefficients: the first rule whose coefficient range contains the subject's coefficient is used, otherwise `subjectBands`. An assessment with saved marks cannot be removed or lowered below a saved mark (409). |
+| GET | `/api/v1/grading/presets` | Admin | `frankvic` (SEQ1-SEQ6 /20, averaged, times the coefficient; subject remarks as on the school's card: CVWA from 80% at coefficient 4 and above, from 90% at coefficient 3 or less) and `ca_exam` (CA /40 + Exam /60). |
 | POST | `/api/v1/grading/scheme/preset` | Admin | `{ preset }` replaces the scheme with a preset. |
 | GET | `/api/v1/classes/:id/subjects` | Admin, Teacher | Every subject with `included`, `coefficient`, `groupName`, `order` for this class. |
 | PUT | `/api/v1/classes/:id/subjects` | Admin | `{ subjects: [{ subjectId, coefficient, groupName?, order? }] }` replaces the class's list. |

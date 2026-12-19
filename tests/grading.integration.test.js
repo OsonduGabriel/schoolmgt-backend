@@ -102,6 +102,24 @@ test("scheme validation", { skip }, async () => {
   assert.equal((await put({ assessments: [{ key: "A", label: "A", maxScore: 20 }, { key: "a", label: "a", maxScore: 20 }] })).status, 400); // duplicate key
   assert.equal((await put({ combineMethod: "median" })).status, 400);
   assert.equal((await put({ assessments: [{ key: "A", label: "A", maxScore: 20, term: "First Term" }] })).status, 400); // other terms empty
+
+  // coefficient rules
+  const rule = (extra) => ({ bands: [{ minPercent: 0, label: "X" }], ...extra });
+  assert.equal((await put({ subjectBandRules: [rule({})] })).status, 400); // no coefficient limit
+  assert.equal((await put({ subjectBandRules: [rule({ minCoefficient: 4, maxCoefficient: 2 })] })).status, 400); // min above max
+  assert.equal((await put({ subjectBandRules: [rule({ maxCoefficient: 3, bands: [{ minPercent: 50, label: "X" }] })] })).status, 400); // no 0 band
+  assert.equal((await put({ subjectBandRules: [rule({ maxCoefficient: 0 })] })).status, 400);
+  assert.equal((await put({ subjectBandRules: "x" })).status, 400);
+});
+
+test("the Frankvic preset carries the card's coefficient rule; rules survive a save", { skip }, async () => {
+  const scheme = (await call("GET", "/grading/scheme", ctx.admin)).body.data;
+  assert.equal(scheme.subjectBandRules.length, 1);
+  assert.equal(scheme.subjectBandRules[0].maxCoefficient, 3);
+  assert.equal(scheme.subjectBandRules[0].bands[0].minPercent, 90);
+  const saved = await call("PUT", "/grading/scheme", ctx.admin, scheme);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.data.subjectBandRules, scheme.subjectBandRules);
 });
 
 test("class subjects: coefficients and groups", { skip }, async () => {
@@ -228,6 +246,66 @@ test("admin enters Maths and PE; class summary matches the hand calculation", { 
   assert.equal(row.Charlie.passedSubjects, 1);
   assert.deepEqual(d.rows.map((x) => x.student.lastName), ["Alpha", "Charlie", "Bravo"]); // by position
   assert.deepEqual(d.profile, { studentsWithResults: 3, average: 12.33, highest: 13.83, lowest: 11.42, percentPassed: 100 });
+});
+
+test("remarks follow the coefficient: CVWA needs 80% at coefficient 5 but 90% at coefficient 3 and 2", { skip }, async () => {
+  const T3 = "Third Term";
+  const put = await call("PUT", `/classes/${ctx.class2Id}/subjects`, ctx.admin, {
+    subjects: [
+      { subjectId: ctx.subjects.ENG, coefficient: 5, groupName: "arts" },
+      { subjectId: ctx.subjects.MAT, coefficient: 3, groupName: "science" },
+      { subjectId: ctx.subjects.PE, coefficient: 2, groupName: "other" },
+    ],
+  });
+  assert.equal(put.status, 200, JSON.stringify(put.body));
+
+  const enter = async (subjectId, a, b) => {
+    const r = await call("POST", "/marks/bulk", ctx.admin, {
+      classId: ctx.class2Id, subjectId, term: T3, session: SESSION,
+      records: [{ studentId: ctx.outsider, scores: { SEQ5: a, SEQ6: b } }],
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const sheet = await call("GET", `/marks/sheet?classId=${ctx.class2Id}&subjectId=${subjectId}&term=${T3}&session=${SESSION}`, ctx.admin);
+    assert.equal(sheet.status, 200, JSON.stringify(sheet.body));
+    return sheet.body.data.rows.find((x) => x.student.id === ctx.outsider);
+  };
+
+  // average 16: 80% -> CVWA at coefficient 5, CWA at coefficient 3 and 2 (needs 18)
+  let row = await enter(ctx.subjects.ENG, 16, 16);
+  assert.equal(row.total, 80);
+  assert.equal(row.remark, "CVWA");
+  row = await enter(ctx.subjects.MAT, 16, 16);
+  assert.equal(row.total, 48);
+  assert.equal(row.remark, "CWA");
+  row = await enter(ctx.subjects.PE, 16, 16);
+  assert.equal(row.total, 32);
+  assert.equal(row.remark, "CWA");
+
+  // average 18: 90% -> CVWA everywhere
+  row = await enter(ctx.subjects.MAT, 18, 18);
+  assert.equal(row.total, 54);
+  assert.equal(row.remark, "CVWA");
+  row = await enter(ctx.subjects.PE, 18, 18);
+  assert.equal(row.total, 36);
+  assert.equal(row.remark, "CVWA");
+
+  // clear the rule: coefficient 3 now follows the 80% bands too
+  const scheme = (await call("GET", "/grading/scheme", ctx.admin)).body.data;
+  const off = await call("PUT", "/grading/scheme", ctx.admin, { ...scheme, subjectBandRules: [] });
+  assert.equal(off.status, 200, JSON.stringify(off.body));
+  row = await enter(ctx.subjects.MAT, 16, 16);
+  assert.equal(row.remark, "CVWA");
+  // put it back for the tests after this one
+  assert.equal((await call("PUT", "/grading/scheme", ctx.admin, scheme)).status, 200);
+
+  // remove the marks again, so the next tests still find SEQ5 and SEQ6 unused
+  for (const subjectId of [ctx.subjects.ENG, ctx.subjects.MAT, ctx.subjects.PE]) {
+    const gone = await call("POST", "/marks/bulk", ctx.admin, {
+      classId: ctx.class2Id, subjectId, term: T3, session: SESSION,
+      records: [{ studentId: ctx.outsider, scores: { SEQ5: null, SEQ6: null } }],
+    });
+    assert.equal(gone.status, 200, JSON.stringify(gone.body));
+  }
 });
 
 test("scheme edits are protected by saved marks", { skip }, async () => {

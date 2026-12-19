@@ -3,7 +3,11 @@
 export const PRESETS = {
   // The school's own Excel card "Report Card F1 1st Term": two sequences per term, each out of 20,
   // averaged, then multiplied by the subject coefficient. Appreciation bands and the 13/20 honour
-  // roll come from that sheet; the subject remark bands are the sheet's 80/70/60/50 percentages.
+  // roll come from that sheet. Subject remarks follow the sheet's formulas (checked on all three
+  // term cards): a coefficient 5 subject needs 80/70/60/50 percent for CVWA/CWA/CA/CAA, but
+  // coefficient 3 and 2 subjects need 90/70/60/50 (54, 42, 36, 30 out of 60; 36, 28, 24, 20 out
+  // of 40). The legend printed on the card says 80% for everyone: to follow the legend instead,
+  // empty subjectBandRules. Coefficients 4 and 1 do not occur on the sheet; 4 and above use 80%.
   frankvic: {
     name: "Sequences /20 with coefficients (Frankvic)",
     combineMethod: "average",
@@ -17,6 +21,18 @@ export const PRESETS = {
       { minPercent: 60, label: "CA" },
       { minPercent: 50, label: "CAA" },
       { minPercent: 0, label: "CNA" },
+    ],
+    subjectBandRules: [
+      {
+        maxCoefficient: 3,
+        bands: [
+          { minPercent: 90, label: "CVWA" },
+          { minPercent: 70, label: "CWA" },
+          { minPercent: 60, label: "CA" },
+          { minPercent: 50, label: "CAA" },
+          { minPercent: 0, label: "CNA" },
+        ],
+      },
     ],
     overallBands: [
       { minPercent: 90, label: "EXCELLENT" },
@@ -53,6 +69,7 @@ export const PRESETS = {
       { minPercent: 30, label: "E" },
       { minPercent: 0, label: "F" },
     ],
+    subjectBandRules: [],
     overallBands: [
       { minPercent: 70, label: "Excellent" },
       { minPercent: 60, label: "Very Good" },

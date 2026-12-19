@@ -37,6 +37,12 @@ const GradingScheme = sequelize.define(
     honourRollMin: { type: DataTypes.FLOAT, allowNull: true },
 
     subjectBands: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+
+    // Optional different subject bands for some coefficients, checked in order; the first rule
+    // that matches the subject's coefficient wins, otherwise subjectBands applies.
+    // [{ minCoefficient?, maxCoefficient?, bands: [{ minPercent, label }] }]
+    // (Frankvic's card: CVWA needs 80% in a coefficient 5 subject but 90% in coefficient 3 and 2.)
+    subjectBandRules: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
     overallBands: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   },
   {

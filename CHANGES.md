@@ -1,3 +1,11 @@
+# Grading: subject remarks that depend on the coefficient (checked against the real Frankvic card)
+
+* The three term sheets of `Report_Card_Template_1_2026` compute each subject remark from the subject TOTAL with thresholds fixed per coefficient: coefficient 5 uses 80/70/60/50 (CVWA/CWA/CA/CAA out of 100), coefficient 3 uses 54/42/36/30 (out of 60) and coefficient 2 uses 36/28/24/20 (out of 40). As percentages only CVWA differs: 80% at coefficient 5, 90% at coefficient 3 and 2. The legend printed on the card says 80% for everyone.
+* New field `subjectBandRules` on the grading scheme (`PUT /grading/scheme`): `[{ minCoefficient?, maxCoefficient?, bands: [{ minPercent, label }] }]`. The first rule whose coefficient range contains the subject's coefficient decides the remark; without a match `subjectBands` is used. The startup `sync` adds the column (default `[]`, so existing schemes behave as before).
+* The `frankvic` preset now reproduces the card: `subjectBands` 80/70/60/50, plus one rule for coefficient 3 or less with CVWA at 90. To follow the printed legend instead, save the scheme with `subjectBandRules: []`. Coefficient 4 and 1 do not occur on the sheet (4 uses the 80% bands).
+* The 1st-term sheet has an error that is NOT copied: COMMERCE (coefficient 3) uses the coefficient 2 thresholds, so a total of 31.5 shows CWA where the other coefficient 3 rows would show CAA.
+* Tests: 3 new unit tests (`tests/gradingEngine.test.js`, 18 in all) and 2 new integration tests (19 in all).
+
 # Grading schemes, class coefficients and per-assessment marks (step 1 of template-driven report cards)
 
 * New tables (created by the startup `sync`, no script): `grading_schemes` (one per school), `assessments` (SEQ1, SEQ2 ... with a maximum and an optional term), `class_subjects` (coefficient, group and order of a subject in one class) and `marks` (one score per student, subject, assessment, term and session). The existing `results` table and `/results/*` endpoints are NOT changed.

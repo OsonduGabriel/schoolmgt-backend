@@ -27,6 +27,17 @@ export function pickBand(bands, percent) {
   return band ? band.label : null;
 }
 
+// The subject bands that apply to a subject with this coefficient: the first rule of
+// scheme.subjectBandRules whose coefficient range contains it, else scheme.subjectBands
+export function bandsForCoefficient(scheme, coefficient = 1) {
+  for (const rule of scheme.subjectBandRules || []) {
+    const aboveMin = rule.minCoefficient == null || coefficient >= rule.minCoefficient;
+    const belowMax = rule.maxCoefficient == null || coefficient <= rule.maxCoefficient;
+    if (aboveMin && belowMax) return rule.bands;
+  }
+  return scheme.subjectBands;
+}
+
 // Rank values, highest first; equal values share a rank (1, 2, 2, 4).
 // items: [{ id, value }] -> Map(id -> rank)
 export function rankValues(items) {
@@ -72,7 +83,7 @@ export function computeSubject({ scheme, assessments, scores, coefficient = 1 })
     total: round2(total),
     maxTotal: round2(max * coefficient),
     percent: round2(percent),
-    remark: pickBand(scheme.subjectBands, percent),
+    remark: pickBand(bandsForCoefficient(scheme, coefficient), percent),
     passed: figure >= scheme.subjectPassMark,
     _figure: figure,
     _total: total,

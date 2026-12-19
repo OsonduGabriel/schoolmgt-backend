@@ -48,6 +48,22 @@ function checkScheme(data) {
     }
   }
 
+  data.subjectBandRules.forEach((rule, i) => {
+    const where = `subjectBandRules[${i}]`;
+    if (rule.minCoefficient == null && rule.maxCoefficient == null) {
+      throw httpError(`${where}: set a minimum or a maximum coefficient (or both).`, 400);
+    }
+    if (rule.minCoefficient != null && rule.maxCoefficient != null && rule.minCoefficient > rule.maxCoefficient) {
+      throw httpError(`${where}: the minimum coefficient is above the maximum.`, 400);
+    }
+    if (!rule.bands.some((b) => b.minPercent === 0)) {
+      throw httpError(`${where}: one band must start at 0 so every mark gets a label.`, 400);
+    }
+    if (new Set(rule.bands.map((b) => b.minPercent)).size !== rule.bands.length) {
+      throw httpError(`${where}: two bands start at the same percentage.`, 400);
+    }
+  });
+
   const keys = data.assessments.map((a) => a.key);
   if (new Set(keys).size !== keys.length) throw httpError("Assessment keys must be different from each other.", 400);
 
@@ -65,6 +81,11 @@ export async function saveScheme(data) {
   const clean = {
     ...data,
     honourRollMin: data.honourRollMin ?? null,
+    subjectBandRules: (data.subjectBandRules || []).map((rule) => ({
+      minCoefficient: rule.minCoefficient == null ? null : Number(rule.minCoefficient),
+      maxCoefficient: rule.maxCoefficient == null ? null : Number(rule.maxCoefficient),
+      bands: rule.bands.map((b) => ({ minPercent: Number(b.minPercent), label: String(b.label).trim() })),
+    })),
     assessments: data.assessments.map((a, i) => ({
       key: String(a.key).trim().toUpperCase(),
       label: String(a.label).trim(),
@@ -85,6 +106,7 @@ export async function saveScheme(data) {
       subjectPassMark: clean.subjectPassMark,
       honourRollMin: clean.honourRollMin,
       subjectBands: clean.subjectBands.map((b) => ({ minPercent: Number(b.minPercent), label: String(b.label).trim() })),
+      subjectBandRules: clean.subjectBandRules,
       overallBands: clean.overallBands.map((b) => ({ minPercent: Number(b.minPercent), label: String(b.label).trim() })),
     };
 

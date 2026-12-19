@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PRESETS } from "../src/utils/gradingPresets.js";
 import {
-  activeAssessments, computeSubject, buildClassSummary, pickBand, rankValues, subjectMax,
+  activeAssessments, computeSubject, buildClassSummary, pickBand, rankValues, subjectMax, bandsForCoefficient,
 } from "../src/utils/gradingEngine.js";
 
 const frankvic = PRESETS.frankvic;
@@ -149,4 +149,61 @@ test("equal averages share a position", () => {
     marks: [m("x", "eng", "SEQ1", 10), m("y", "eng", "SEQ1", 10), m("z", "eng", "SEQ1", 5)],
   });
   assert.deepEqual(s.rows.map((r) => r.position), [1, 1, 3]);
+});
+
+// The real Frankvic card (Report_Card_Template_1_2026, all three term sheets): the remark is read
+// from the subject TOTAL, with thresholds 80/70/60/50 for coefficient 5 but 54/42/36/30 for
+// coefficient 3 and 36/28/24/20 for coefficient 2, so only CVWA differs (90% instead of 80%).
+test("Frankvic remarks follow the card per coefficient", () => {
+  const remark = (coefficient, average) =>
+    computeSubject({ scheme: frankvic, assessments: term1, scores: { SEQ1: average, SEQ2: average }, coefficient }).remark;
+
+  // coefficient 5 (total /100): CVWA from 80, i.e. average 16
+  assert.equal(remark(5, 16), "CVWA");
+  assert.equal(remark(5, 15.9), "CWA");
+  assert.equal(remark(5, 14), "CWA");
+  assert.equal(remark(5, 12), "CA");
+  assert.equal(remark(5, 10), "CAA");
+  assert.equal(remark(5, 9.9), "CNA");
+
+  // coefficient 3 (total /60): CVWA from 54, i.e. average 18; the rest as for coefficient 5
+  assert.equal(remark(3, 18), "CVWA");
+  assert.equal(remark(3, 17.9), "CWA");
+  assert.equal(remark(3, 14), "CWA");
+  assert.equal(remark(3, 12), "CA");
+  assert.equal(remark(3, 10), "CAA");
+  assert.equal(remark(3, 9), "CNA");
+
+  // coefficient 2 (total /40): CVWA from 36, i.e. average 18
+  assert.equal(remark(2, 18), "CVWA");
+  assert.equal(remark(2, 17), "CWA");
+  assert.equal(remark(2, 10), "CAA");
+});
+
+test("examples taken from the real sheet give the same remarks as Excel", () => {
+  const card = (coefficient, a, b) => computeSubject({ scheme: frankvic, assessments: term1, scores: { SEQ1: a, SEQ2: b }, coefficient });
+  assert.equal(card(5, 14, 14).remark, "CWA"); // 1st term ENGLISH LANGUAGE, total 70
+  assert.equal(card(3, 10, 15).remark, "CA"); // LITERATURE, total 37.5
+  assert.equal(card(5, 10, 13).remark, "CAA"); // FRENCH, total 57.5
+  assert.equal(card(3, 15, 14).remark, "CWA"); // HISTORY, total 43.5
+  assert.equal(card(5, 3, 11).remark, "CNA"); // MATHEMATICS, total 35
+  assert.equal(card(2, 17, 17).remark, "CWA"); // MANUAL LABOUR, total 34 (below 36)
+  const third = activeAssessments(frankvic.assessments, "Third Term");
+  assert.equal(computeSubject({ scheme: frankvic, assessments: third, scores: { SEQ5: 16, SEQ6: 17 }, coefficient: 5 }).remark, "CVWA"); // MATHEMATICS, total 82.5
+  assert.equal(computeSubject({ scheme: frankvic, assessments: third, scores: { SEQ5: 18, SEQ6: 18 }, coefficient: 2 }).remark, "CVWA"); // BUSINESS MATHS, total 36
+});
+
+test("rules are checked in order, a missing rule list falls back to subjectBands", () => {
+  assert.equal(bandsForCoefficient(caExam, 3), caExam.subjectBands);
+  assert.equal(bandsForCoefficient({ subjectBands: ["x"] }, 3).length, 1);
+  const scheme = {
+    subjectBands: [{ minPercent: 0, label: "DEFAULT" }],
+    subjectBandRules: [
+      { minCoefficient: 4, bands: [{ minPercent: 0, label: "HEAVY" }] },
+      { maxCoefficient: 4, bands: [{ minPercent: 0, label: "LIGHT" }] },
+    ],
+  };
+  assert.equal(bandsForCoefficient(scheme, 4)[0].label, "HEAVY"); // first matching rule wins
+  assert.equal(bandsForCoefficient(scheme, 2)[0].label, "LIGHT");
+  assert.equal(bandsForCoefficient(scheme, 9)[0].label, "HEAVY");
 });
