@@ -712,6 +712,13 @@ Notes:
 | POST | `/api/v1/marks/bulk` | Admin, assigned Teacher | `{ classId, subjectId, term, session, records: [{ studentId, scores: { SEQ1: 14, SEQ2: null } }] }`, 1-200 records, all or nothing. A number saves, `null` clears. Returns `{ created, updated, unchanged, cleared }`. |
 | GET | `/api/v1/marks/class-summary?classId&term&session` | Admin | Full term calculation for the class (see CHANGES.md). Before the class's subject list is set up, every subject with marks counts once (`configured: false`). |
 
+### Report-card data (grading scheme)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/report-data/:studentId/:term/:session` | Admin, Teacher, Student (own card only) | Everything a report card shows for one student, calculated from the grading scheme: `school`, `term`, `student`, `scheme` (assessments and bands for the legend), `subjects` and `groups` (scores per assessment key, `average`, `coefficient`, `total`, `maxTotal`, `percent`, `remark`, `passed`, `rank`, `rankedStudents`, `teachers`), `summary` (`grandTotal`, `maxTotal`, `average`, `position`, `positionOrdinal`, `classSize`, `passedSubjects`, `passed`, `appreciation`, `honourRoll`, `workHardIn`), `profile`, `remarks`, `discipline` (all `null` for now). A student with no marks gets `summary.hasResults: false`. 409 without a grading scheme. |
+| GET | `/api/v1/report-data/class?classId&term&session` | Admin | `{ class, term, session, configured, classSize, cards: [...] }`, one card per student ordered by position (students without marks last). |
+
 Notes:
 
 * `average` is the average of the assessments (each scaled to `overallMax`) for the `average` method, or their sum for `sum`. `total` is that times the coefficient.

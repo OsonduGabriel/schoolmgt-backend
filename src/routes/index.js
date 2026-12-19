@@ -12,6 +12,7 @@ import assignmentRoutes from "./assignmentRoute.js"
 import gradingRoutes from "./gradingRoute.js"
 import classSubjectRoutes from "./classSubjectRoute.js"
 import markRoutes from "./markRoute.js"
+import reportDataRoutes from "./reportDataRoute.js"
 
 const route = express.Router()
 
@@ -28,5 +29,6 @@ route.use("/super", superRoutes)
 route.use("/assignments", assignmentRoutes)
 route.use("/grading", gradingRoutes)
 route.use("/marks", markRoutes)
+route.use("/report-data", reportDataRoutes)
 
 export default route
