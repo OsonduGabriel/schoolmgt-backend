@@ -14,6 +14,8 @@ import classSubjectRoutes from "./classSubjectRoute.js"
 import markRoutes from "./markRoute.js"
 import reportDataRoutes from "./reportDataRoute.js"
 import termDetailRoutes from "./termDetailRoute.js"
+import templateRoutes from "./templateRoute.js"
+import assetRoutes from "./assetRoute.js"
 
 const route = express.Router()
 
@@ -32,5 +34,7 @@ route.use("/grading", gradingRoutes)
 route.use("/marks", markRoutes)
 route.use("/report-data", reportDataRoutes)
 route.use("/term-details", termDetailRoutes)
+route.use("/templates", templateRoutes)
+route.use("/assets", assetRoutes)
 
 export default route

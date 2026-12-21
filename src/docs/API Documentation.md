@@ -725,3 +725,12 @@ Notes:
 
 * `average` is the average of the assessments (each scaled to `overallMax`) for the `average` method, or their sum for `sum`. `total` is that times the coefficient.
 * A subject with no scores for a student is left out of that student's totals and coefficient sum; it is not a zero.
+
+## Report card templates (Excel import)
+
+* `POST /templates?fileName=card.xlsx[&name=][&sheetName=]` (admin): body = the Excel file (`application/octet-stream`, max 5 MB). Returns the template with `layout`, `warnings`, `notes`, `report` and `images` (`{ref, assetId}`); it is not active yet.
+* `POST /templates/inspect?fileName=`: lists the sheets of a file without saving (`suggested: true` marks the likely card sheet).
+* `GET /templates`, `GET /templates/:id`, `PUT /templates/:id {name}`, `DELETE /templates/:id`, `GET /templates/:id/sheets`, `POST /templates/:id/reimport {sheetName}`, `POST /templates/:id/activate`, `POST /templates/deactivate`.
+* `GET /templates/active` (admin, teacher, student): the template report cards use, or `null`.
+* `POST /assets?kind=logo|crest|signature|stamp|other` (admin, body = image, max 2 MB), `GET /assets`, `GET /assets/:id/content`, `DELETE /assets/:id`. A layout shows pictures through the fields `images.logo`, `images.crest`, `images.signature`, `images.stamp` and, for pictures that came with a template, `images.img1`, `images.img2` ...; the frontend fetches them with the login token and passes object URLs in `images`.
+

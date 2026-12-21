@@ -13,12 +13,14 @@ import Assessment from "./assessmentModel.js";
 import ClassSubject from "./classSubjectModel.js";
 import Mark from "./markModel.js";
 import TermDetail from "./termDetailModel.js";
+import SchoolAsset from "./schoolAssetModel.js";
+import ReportTemplate from "./reportTemplateModel.js";
 
 
 // school - everything else 1:N
 // Every record below belongs to exactly one school. Deleting a school removes
 // all of its data (the super admin delete flow guards this).
-for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail]) {
+for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail, SchoolAsset, ReportTemplate]) {
   School.hasMany(Model, { foreignKey: "schoolId", onDelete: "CASCADE" });
   Model.belongsTo(School, { foreignKey: "schoolId" });
 }
@@ -150,6 +152,9 @@ Assessment.hasMany(Mark, { foreignKey: "assessmentId", onDelete: "CASCADE" });
 Mark.belongsTo(Assessment, { foreignKey: "assessmentId", as: "assessment" });
 
 
+// template - pictures that came with it; removed with the template
+ReportTemplate.hasMany(SchoolAsset, { foreignKey: "templateId", as: "assets", onDelete: "CASCADE", constraints: false });
+
 export {
   School,
   User,
@@ -166,4 +171,6 @@ export {
   ClassSubject,
   Mark,
   TermDetail,
+  SchoolAsset,
+  ReportTemplate,
 };

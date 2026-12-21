@@ -4,8 +4,9 @@ export const errorHandler = (error, req, res, next) => {
   console.error(error.errors || error);
 
   // Default to Internal Server Error
-  let statusCode = error.statusCode || 500;
+  let statusCode = error.statusCode || error.status || 500;
   let message = error.message || "Internal Server Error";
+  if (error.type === "entity.too.large") message = "The file is too large.";
 
   // Translate common database errors into clean client errors
   if (error.name === "SequelizeUniqueConstraintError") {
