@@ -2,6 +2,7 @@ import sequelize from "../config/database.js";
 import { ReportTemplate, SchoolAsset, School } from "../models/index.js";
 import { getTenant } from "../utils/tenantContext.js";
 import { importWorkbook, listSheets, MAX_UPLOAD_BYTES } from "../importer/index.js";
+import { checkLayout } from "../importer/validateLayout.js";
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 
@@ -95,6 +96,16 @@ export async function renameTemplate(id, name) {
   if (!t) throw fail("Template not found.", 404);
   await t.update({ name: title });
   return summary(t);
+}
+
+// Saves a layout edited in the card designer. The imported one can always be restored with reimport.
+export async function saveLayout(id, layout) {
+  const problems = checkLayout(layout);
+  if (problems.length) throw fail(`The design could not be saved: ${problems.join(" ")}`);
+  const t = await ReportTemplate.findByPk(id, { attributes: { exclude: ["original"] } });
+  if (!t) throw fail("Template not found.", 404);
+  await t.update({ layout, report: { ...(t.report || {}), edited: true, editedAt: new Date().toISOString() } });
+  return full(t);
 }
 
 export async function activateTemplate(id) {

@@ -27,7 +27,8 @@ app.use(
   })
 );
 
-app.use(express.json());
+// 2 MB: an edited report card layout is saved as JSON (the default 100 KB is too small for it)
+app.use(express.json({ limit: "2mb" }));
 
 app.get("/", (req, res) => {
   res.status(200).json({

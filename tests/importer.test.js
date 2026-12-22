@@ -104,3 +104,13 @@ test("typed braces are never read as fields", async () => {
   const { layout } = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
   assert.ok(!flat(layout).includes("{{student.fullName}}"));
 });
+
+test("a formula the importer cannot place is flagged for the designer", async () => {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("S");
+  ws.getCell("A1").value = "Remarks";
+  ws.getCell("C3").value = { formula: "SOMETHING(1,2)" };
+  const { layout, warnings } = await importWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
+  assert.ok(JSON.stringify(layout).includes('"unmapped":"C3"'));
+  assert.ok(warnings.some((w) => w.includes("C3")));
+});

@@ -183,7 +183,7 @@ function staticContent(cell, ctx) {
     const hint = matchFormula(cell.formula);
     if (hint) { ctx.countBound(hint.tpl); return { text: hint.tpl, tone: hint.tone }; }
     ctx.unbound.push(cell.address);
-    return { text: "" };
+    return { text: "", unmapped: cell.address };
   }
   const raw = cell.kind === "number" ? String(cell.number) : cell.text;
   const label = cell.kind === "text" ? matchLabel(raw) : null;
@@ -234,7 +234,7 @@ function tableContent(cell, role, kind, ctx, header) {
     const prev = ctx.leftText(cell);
     if (/^average|^moyenne/.test(normalise(prev))) return { text: g ? `{{group.average|fixed:${dec(2)}|dash}}` : `{{summary.average|fixed:${dec(2)}|dash}}` };
     ctx.unbound.push(cell.address);
-    return { text: "" };
+    return { text: "", unmapped: cell.address };
   }
   return staticContent(cell, ctx);
 }
@@ -339,13 +339,14 @@ export function buildLayout(model, shapes, ctx) {
       const st = cellStyle(cell, ctx);
       if (Object.keys(st).length) out1.style = st;
       if (content.tone) out1.tone = content.tone;
+      if (content.unmapped) out1.unmapped = content.unmapped; // the editor lists these: a formula whose field is unknown
       out.push(out1);
     }
     // adjacent blank cells with the same look become one wider cell
     const merged = [];
     for (const c of out) {
       const prev = merged[merged.length - 1];
-      const blank = (x) => x.text === "" && !x.parts && !x.rowSpan && !x.eachAssessment && typeof (x.span ?? 1) === "number" && !x.tone;
+      const blank = (x) => x.text === "" && !x.parts && !x.rowSpan && !x.eachAssessment && typeof (x.span ?? 1) === "number" && !x.tone && !x.unmapped;
       if (prev && blank(prev) && blank(c) && JSON.stringify(prev.style || {}) === JSON.stringify(c.style || {})) prev.span = (prev.span ?? 1) + (c.span ?? 1);
       else merged.push({ ...c });
     }

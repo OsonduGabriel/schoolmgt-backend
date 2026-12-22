@@ -116,6 +116,32 @@ test("reimport, rename, bad sheet", { skip }, async () => {
   assert.equal((await call("GET", "/templates/not-a-uuid", ctx.admin)).status, 400);
 });
 
+test("saving an edited layout: validated, stored, marked as edited", { skip }, async () => {
+  const t = await call("GET", `/templates/${ctx.tpl.id}`, ctx.admin);
+  const layout = t.body.data.layout;
+  const edited = JSON.parse(JSON.stringify(layout));
+  edited.blocks.push({ type: "text", gap: 4, text: "Edited footer {{school.name}}" });
+  const ok = await call("PUT", `/templates/${ctx.tpl.id}/layout`, ctx.admin, { layout: edited });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const back = (await call("GET", `/templates/${ctx.tpl.id}`, ctx.admin)).body.data;
+  assert.equal(back.layout.blocks.length, layout.blocks.length + 1);
+  assert.equal(back.report.edited, true);
+  assert.equal((await call("PUT", `/templates/${ctx.tpl.id}/layout`, ctx.admin, { layout: { version: 1, blocks: [{ type: "evil" }] } })).status, 400);
+  assert.equal((await call("PUT", `/templates/${ctx.tpl.id}/layout`, ctx.admin, { layout: { version: 2, blocks: [] } })).status, 400);
+  assert.equal((await call("PUT", `/templates/${ctx.tpl.id}/layout`, ctx.admin, {})).status, 400);
+  assert.equal((await call("PUT", `/templates/${ctx.tpl.id}/layout`, ctx.other, { layout: edited })).status, 404);
+  // a big but valid layout (over the old 100 KB default) still saves
+  const big = JSON.parse(JSON.stringify(layout));
+  for (let i = 0; i < 40; i++) big.blocks.push({ type: "text", gap: 1, text: "x".repeat(1500) });
+  big.blocks.length = Math.min(big.blocks.length, 60);
+  assert.equal((await call("PUT", `/templates/${ctx.tpl.id}/layout`, ctx.admin, { layout: big })).status, 200);
+  // reimport restores the imported design and clears the edited mark
+  const re = await call("POST", `/templates/${ctx.tpl.id}/reimport`, ctx.admin, { sheetName: back.sheetName });
+  assert.equal(re.status, 200);
+  assert.equal(re.body.data.report.edited, undefined);
+  assert.equal(re.body.data.layout.blocks.length, layout.blocks.length);
+});
+
 test("another school sees nothing and cannot touch templates or pictures", { skip }, async () => {
   assert.equal((await call("GET", "/templates", ctx.other)).body.data.length, 0);
   assert.equal((await call("GET", `/templates/${ctx.tpl.id}`, ctx.other)).status, 404);

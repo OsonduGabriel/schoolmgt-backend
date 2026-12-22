@@ -33,6 +33,8 @@
  *   get: { summary: One template with its layout, notes and pictures (admin), tags: [Report templates], responses: { 200: { description: Template }, 404: { description: Not found } } }
  *   put: { summary: Rename (admin), tags: [Report templates], responses: { 200: { description: Renamed } } }
  *   delete: { summary: Delete the template and its pictures (admin), tags: [Report templates], responses: { 200: { description: Deleted } } }
+ * /api/v1/templates/{id}/layout:
+ *   put: { summary: Save the layout after editing it in the card designer; body { layout } (admin), tags: [Report templates], responses: { 200: { description: Saved }, 400: { description: Not a valid layout } } }
  * /api/v1/templates/{id}/sheets:
  *   get: { summary: Sheets of the stored file (admin), tags: [Report templates], responses: { 200: { description: Sheets } } }
  * /api/v1/templates/{id}/reimport:
@@ -63,6 +65,7 @@ router.post("/deactivate", admin, c.deactivate);
 router.get("/:id", admin, id, c.get);
 router.put("/:id", admin, id, c.rename);
 router.delete("/:id", admin, id, c.remove);
+router.put("/:id/layout", admin, id, c.saveLayout);
 router.get("/:id/sheets", admin, id, c.sheets);
 router.post("/:id/reimport", admin, id, c.reimport);
 router.post("/:id/activate", admin, id, c.activate);

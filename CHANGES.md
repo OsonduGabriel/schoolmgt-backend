@@ -1,3 +1,11 @@
+# Card designer: edit an imported report card (step 5 of template-driven report cards)
+
+* New endpoint `PUT /templates/:id/layout` (admin; body `{ layout }`): saves a layout edited in the new frontend card designer. The shape is checked on the server (version 1, block and item kinds, picture fields `images.<ref>`, text length, at most 60 blocks, 1.5 MB); the template is marked `report.edited = true`. Importing the sheet again restores the Excel version and clears the mark.
+* `app.js`: the global JSON body limit is now 2 MB (the default 100 KB is too small for a layout).
+* The importer marks a formula cell it could not place with `unmapped: "<Excel address>"`; the designer lists these ("Needs a field"). The engine ignores the key.
+* Tests: 1 new importer unit test (8 in all) and 1 new integration check (10 in all: edit, validation, roles, another school, a layout over 100 KB, re-import restores).
+
+
 # Excel report-card importer (step 4 of template-driven report cards)
 
 * An admin uploads the school's own report card as an Excel file (`.xlsx` or `.xlsm`, max 5 MB). The file is only a blueprint: it is read once, its layout (cells, merges, widths, heights, fonts, colours, borders), its floating text boxes, lines and pictures are copied into a **layout JSON** (the shape the frontend's layout engine draws), and every card is then drawn by PandaEdu with real data. Formulas and macros are never run; a formula only hints which field a cell stands for.

@@ -734,3 +734,4 @@ Notes:
 * `GET /templates/active` (admin, teacher, student): the template report cards use, or `null`.
 * `POST /assets?kind=logo|crest|signature|stamp|other` (admin, body = image, max 2 MB), `GET /assets`, `GET /assets/:id/content`, `DELETE /assets/:id`. A layout shows pictures through the fields `images.logo`, `images.crest`, `images.signature`, `images.stamp` and, for pictures that came with a template, `images.img1`, `images.img2` ...; the frontend fetches them with the login token and passes object URLs in `images`.
 
+* `PUT /templates/:id/layout` (admin): body `{ layout }`. Saves the layout after editing it in the card designer; 400 with the reasons when it is malformed; sets `report.edited`. `POST /templates/:id/reimport` replaces it by the Excel version again.
