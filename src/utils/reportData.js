@@ -10,6 +10,19 @@ export function ordinal(n) {
   return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"}`;
 }
 
+// Roll number: the student's serial number at registration, which is the last two digits
+// of the registration (admission) number: FHS/26/007 -> "07". Blank if it has no digits.
+export function rollNumber(admissionNumber) {
+  const digits = /(\d+)\D*$/.exec(String(admissionNumber ?? ""))?.[1];
+  return digits ? digits.slice(-2).padStart(2, "0") : null;
+}
+
+export const NO_CONDUCT = { punishment: null, absences: null, lateness: null, suspension: null, dismissal: null };
+
+// only the five printed figures, null where nothing was entered
+export const disciplineOf = (conduct) =>
+  Object.fromEntries(Object.keys(NO_CONDUCT).map((key) => [key, conduct?.[key] ?? null]));
+
 const fullName = (s) => [s.firstName, s.lastName].filter(Boolean).join(" ");
 
 export function buildStudentReportData({
@@ -25,6 +38,8 @@ export function buildStudentReportData({
   remarks = null,     // { teacherRemark, principalRemark }
   termDetail = null,  // { issuedAt, issuedOn, resumesOn } the admin entered for this term (optional)
   issuedOn = new Date().toISOString().slice(0, 10),
+  conduct = null,     // discipline and attendance entered for this student and term
+  classMaster = null, // name of the class master
 }) {
   const subjects = summary.subjects.map((s) => {
     const r = row.subjectResults[s.subjectId];
@@ -84,8 +99,9 @@ export function buildStudentReportData({
       dateOfBirth: student.dateOfBirth,
       admissionNumber: student.admissionNumber,
       className,
-      rollNo: null,
-      repeater: null,
+      rollNo: rollNumber(student.admissionNumber),
+      repeater: student.repeater ?? null,
+      classMaster,
     },
     scheme: {
       name: scheme.name,
@@ -127,7 +143,6 @@ export function buildStudentReportData({
       teacher: remarks?.teacherRemark ?? null,
       principal: remarks?.principalRemark ?? null,
     },
-    // No data model yet: the layout prints these blank
-    discipline: { punishment: null, absences: null, lateness: null, suspension: null, dismissal: null },
+    discipline: disciplineOf(conduct),
   };
 }

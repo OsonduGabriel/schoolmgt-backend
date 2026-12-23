@@ -16,6 +16,7 @@ import reportDataRoutes from "./reportDataRoute.js"
 import termDetailRoutes from "./termDetailRoute.js"
 import templateRoutes from "./templateRoute.js"
 import assetRoutes from "./assetRoute.js"
+import conductRoutes from "./conductRoute.js"
 
 const route = express.Router()
 
@@ -36,5 +37,6 @@ route.use("/report-data", reportDataRoutes)
 route.use("/term-details", termDetailRoutes)
 route.use("/templates", templateRoutes)
 route.use("/assets", assetRoutes)
+route.use("/conduct", conductRoutes)
 
 export default route

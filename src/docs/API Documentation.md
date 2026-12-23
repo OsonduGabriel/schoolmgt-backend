@@ -735,3 +735,12 @@ Notes:
 * `POST /assets?kind=logo|crest|signature|stamp|other` (admin, body = image, max 2 MB), `GET /assets`, `GET /assets/:id/content`, `DELETE /assets/:id`. A layout shows pictures through the fields `images.logo`, `images.crest`, `images.signature`, `images.stamp` and, for pictures that came with a template, `images.img1`, `images.img2` ...; the frontend fetches them with the login token and passes object URLs in `images`.
 
 * `PUT /templates/:id/layout` (admin): body `{ layout }`. Saves the layout after editing it in the card designer; 400 with the reasons when it is malformed; sets `report.edited`. `POST /templates/:id/reimport` replaces it by the Excel version again.
+
+## Class master, discipline and attendance, roll number, repeater
+
+- `PUT /classes/:id/class-master` (admin) `{ teacherId }`, or `null` to remove. `GET /classes` includes `classMasterId` and `classMaster`.
+- `GET /conduct/classes`: admin gets every class, a teacher the classes where they are class master.
+- `GET /conduct?classId&term&session` and `PUT /conduct` `{ classId, term, session, records: [{ studentId, punishment, absences, lateness, suspension, dismissal }] }` (admin, or the class master). A field left out is unchanged; `null` or `""` clears it and the card prints blank.
+- Students have `repeater` (boolean, default false) on create, create-with-account and update.
+- Report cards: `student.rollNo` is the last two digits of the admission number (blank if it has none), plus `student.repeater`, `student.classMaster` and `discipline.*`.
+- Schema (applied by `sync` at startup): `classes.classMasterId`, `students.repeater`, new table `student_conduct`.

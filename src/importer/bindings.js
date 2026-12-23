@@ -42,7 +42,7 @@ export const LABELS = [
   { re: /^(dismissal|exclusion)$/, tpl: "{{discipline.dismissal}}" },
   { re: /^(class )?teacher'?s? (remarks?|comments?)$/, tpl: "{{remarks.teacher}}", below: true },
   { re: /^(principal|head ?teacher|head master|headmistress)'?s? (remarks?|comments?)$/, tpl: "{{remarks.principal}}", below: true },
-  { re: /^(class master(\/mistress)?|class mistress|class teacher|form master|form teacher|titulaire)$/, none: "class master" },
+  { re: /^(class master(\/mistress)?|class mistress|class teacher|form master|form teacher|titulaire)$/, tpl: "{{student.classMaster}}" },
   { re: /^(school )?stamp$/, none: "stamp" },
 ];
 

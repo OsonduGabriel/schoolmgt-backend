@@ -85,3 +85,12 @@ Copy the three files over the same paths in the backend repo (keep the folders).
 3. `middleware/errorHandler.js`: duplicate email/admission number returns 409, and deleting or changing a record that other records depend on (for example a student with attendance) returns a readable 400 instead of 500.
 
 No new packages. Commit, push, let Railway redeploy.
+
+## Class master, discipline and attendance, roll number, repeater
+
+- `PUT /classes/:id/class-master` (admin) `{ teacherId }`, or `null` to remove. `GET /classes` includes `classMasterId` and `classMaster`.
+- `GET /conduct/classes`: admin gets every class, a teacher the classes where they are class master.
+- `GET /conduct?classId&term&session` and `PUT /conduct` `{ classId, term, session, records: [{ studentId, punishment, absences, lateness, suspension, dismissal }] }` (admin, or the class master). A field left out is unchanged; `null` or `""` clears it and the card prints blank.
+- Students have `repeater` (boolean, default false) on create, create-with-account and update.
+- Report cards: `student.rollNo` is the last two digits of the admission number (blank if it has none), plus `student.repeater`, `student.classMaster` and `discipline.*`.
+- Schema (applied by `sync` at startup): `classes.classMasterId`, `students.repeater`, new table `student_conduct`.

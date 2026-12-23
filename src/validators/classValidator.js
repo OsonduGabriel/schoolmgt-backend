@@ -47,3 +47,11 @@ export const idParamValidator = [
     .isUUID()
     .withMessage("Invalid class ID."),
 ];
+
+// Assign (teacher id) or remove (null) the class master
+export const classMasterValidator = [
+  param("id").isUUID().withMessage("Invalid class ID."),
+  body("teacherId")
+    .custom((v) => v === null || (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v)))
+    .withMessage("Choose a teacher, or send null to remove the class master."),
+];

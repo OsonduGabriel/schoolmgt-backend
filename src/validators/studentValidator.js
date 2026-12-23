@@ -29,6 +29,8 @@ export const createStudentValidator = [
     .isUUID()
     .withMessage("A valid class is required."),
 
+  body("repeater").optional().isBoolean({ strict: true }).withMessage("Repeater must be true or false."),
+
   // Optional: leave it out (or blank) for a student without an email
   body("email")
     .optional({ values: "falsy" })
@@ -59,6 +61,8 @@ export const updateStudentValidator = [
   .optional()
   .isUUID()
   .withMessage("Invalid class ID."),
+
+  body("repeater").optional().isBoolean({ strict: true }).withMessage("Repeater must be true or false."),
 
   // A blank email leaves the current one unchanged
   body("email")

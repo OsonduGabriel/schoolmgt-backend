@@ -1,4 +1,24 @@
-import { SchoolClass, Student } from "../models/index.js";
+import { SchoolClass, Student, Teacher, User } from "../models/index.js";
+
+// The class master's name travels with the class list
+const withClassMaster = {
+  model: Teacher,
+  as: "classMaster",
+  attributes: ["id"],
+  include: [{ model: User, attributes: ["firstName", "lastName"] }],
+};
+
+// Admin: give a class its class master, or take it away with null
+export async function setClassMaster(id, teacherId) {
+  const schoolClass = await getClassById(id);
+  if (teacherId && !(await Teacher.findByPk(teacherId, { attributes: ["id"] }))) {
+    const error = new Error("Teacher not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+  await schoolClass.update({ classMasterId: teacherId || null });
+  return await SchoolClass.findByPk(id, { include: [withClassMaster] });
+}
 
 // Create a new class
 export async function createClass(classData) {
@@ -30,6 +50,7 @@ export async function createClass(classData) {
 // Get all classes
 export async function getAllClasses() {
   return await SchoolClass.findAll({
+    include: [withClassMaster],
     order: [["name", "ASC"]]
   });
 }
@@ -55,7 +76,9 @@ export async function updateClass(id, updatedData) {
   // We'll add duplicate validation for name + arm
   // during the final testing phase.
 
-  await schoolClass.update(updatedData);
+  // classMasterId has its own endpoint, which checks the teacher belongs to this school
+  const { id: _id, schoolId, classMasterId, ...changes } = updatedData || {};
+  await schoolClass.update(changes);
 
   return schoolClass;
 }

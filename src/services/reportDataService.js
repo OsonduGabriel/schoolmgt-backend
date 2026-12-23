@@ -1,5 +1,5 @@
 import { Op } from "sequelize";
-import { Student, SchoolClass, School, ReportRemark, TermDetail, TeachingAssignment, Teacher, User } from "../models/index.js";
+import { Student, SchoolClass, School, ReportRemark, TermDetail, TeachingAssignment, Teacher, User, StudentConduct } from "../models/index.js";
 import { getScheme } from "./gradingService.js";
 import { getClassSummary } from "./markService.js";
 import { buildStudentReportData } from "../utils/reportData.js";
@@ -36,9 +36,15 @@ async function teachersOfClass(classId) {
 
 const classLabel = (c) => (c ? [c.name, c.arm].filter(Boolean).join(" ") : null);
 
+export async function classMasterName(classMasterId) {
+  if (!classMasterId) return null;
+  const teacher = await Teacher.findByPk(classMasterId, { attributes: ["id"], include: [{ model: User, attributes: ["firstName", "lastName"] }] });
+  return teacher?.User ? `${teacher.User.firstName} ${teacher.User.lastName}` : null;
+}
+
 // One student's full report-card data for a term
 export async function getStudentReportData(studentId, term, session) {
-  const student = await Student.findByPk(studentId, { include: [{ model: SchoolClass, attributes: ["id", "name", "arm"] }] });
+  const student = await Student.findByPk(studentId, { include: [{ model: SchoolClass, attributes: ["id", "name", "arm", "classMasterId"] }] });
   if (!student) throw httpError("Student not found.", 404);
   if (!student.classId) throw httpError("This student is not in a class yet.", 409);
 
@@ -46,17 +52,19 @@ export async function getStudentReportData(studentId, term, session) {
   const row = summary.rows.find((r) => r.studentId === student.id);
   if (!row) throw httpError("Student not found in the class.", 404);
 
-  const [scheme, school, teachersBySubject, remarks, termDetail] = await Promise.all([
+  const [scheme, school, teachersBySubject, remarks, termDetail, conduct, classMaster] = await Promise.all([
     getScheme(),
     schoolInfo(student.schoolId),
     teachersOfClass(student.classId),
     ReportRemark.findOne({ where: { studentId, term, session } }),
     TermDetail.findOne({ where: { term, session } }),
+    StudentConduct.findOne({ where: { studentId, term, session } }),
+    classMasterName(student.SchoolClass?.classMasterId),
   ]);
 
   return buildStudentReportData({
     school, student, className: classLabel(student.SchoolClass), term, session,
-    scheme, summary, row, teachersBySubject, remarks, termDetail,
+    scheme, summary, row, teachersBySubject, remarks, termDetail, conduct, classMaster,
   });
 }
 
@@ -70,19 +78,22 @@ export async function getClassReportData(classId, term, session) {
   const students = studentIds.length ? await Student.findAll({ where: { id: { [Op.in]: studentIds } } }) : [];
   const studentById = new Map(students.map((s) => [s.id, s]));
 
-  const [scheme, school, teachersBySubject, remarkRows, termDetail] = await Promise.all([
+  const [scheme, school, teachersBySubject, remarkRows, termDetail, conductRows, classMaster] = await Promise.all([
     getScheme(),
     schoolInfo(schoolClass.schoolId),
     teachersOfClass(classId),
     studentIds.length ? ReportRemark.findAll({ where: { term, session, studentId: { [Op.in]: studentIds } } }) : [],
     TermDetail.findOne({ where: { term, session } }),
+    studentIds.length ? StudentConduct.findAll({ where: { term, session, studentId: { [Op.in]: studentIds } } }) : [],
+    classMasterName(schoolClass.classMasterId),
   ]);
+  const conductById = new Map(conductRows.map((r) => [r.studentId, r]));
   const remarksById = new Map(remarkRows.map((r) => [r.studentId, r]));
 
   const cards = summary.rows.map((row) =>
     buildStudentReportData({
       school, student: studentById.get(row.studentId), className: classLabel(schoolClass), term, session,
-      scheme, summary, row, teachersBySubject, remarks: remarksById.get(row.studentId), termDetail,
+      scheme, summary, row, teachersBySubject, remarks: remarksById.get(row.studentId), termDetail, conduct: conductById.get(row.studentId), classMaster,
     })
   );
 

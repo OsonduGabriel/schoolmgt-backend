@@ -22,6 +22,12 @@ const SchoolClass = sequelize.define(
       },
     },
 
+    // The class master (one teacher). Set only through PUT /classes/:id/class-master.
+    classMasterId: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+
     name: {
       type: DataTypes.STRING,
       allowNull: false,

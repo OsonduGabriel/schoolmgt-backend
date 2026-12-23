@@ -15,12 +15,13 @@ import Mark from "./markModel.js";
 import TermDetail from "./termDetailModel.js";
 import SchoolAsset from "./schoolAssetModel.js";
 import ReportTemplate from "./reportTemplateModel.js";
+import StudentConduct from "./studentConductModel.js";
 
 
 // school - everything else 1:N
 // Every record below belongs to exactly one school. Deleting a school removes
 // all of its data (the super admin delete flow guards this).
-for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail, SchoolAsset, ReportTemplate]) {
+for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail, SchoolAsset, ReportTemplate, StudentConduct]) {
   School.hasMany(Model, { foreignKey: "schoolId", onDelete: "CASCADE" });
   Model.belongsTo(School, { foreignKey: "schoolId" });
 }
@@ -133,6 +134,15 @@ Student.hasMany(ReportRemark, { foreignKey: "studentId", onDelete: "CASCADE" });
 ReportRemark.belongsTo(Student, { foreignKey: "studentId" });
 
 
+// class master: at most one teacher per class; deleting the teacher leaves the class without one
+Teacher.hasMany(SchoolClass, { foreignKey: "classMasterId", as: "masterOf", onDelete: "SET NULL" });
+SchoolClass.belongsTo(Teacher, { foreignKey: "classMasterId", as: "classMaster", onDelete: "SET NULL" });
+
+// discipline and attendance on the report card (one per term and session); removed with the student
+Student.hasMany(StudentConduct, { foreignKey: "studentId", onDelete: "CASCADE" });
+StudentConduct.belongsTo(Student, { foreignKey: "studentId" });
+
+
 // grading scheme - assessments (SEQ1, SEQ2 ...); removed with the scheme
 GradingScheme.hasMany(Assessment, { foreignKey: "schemeId", as: "assessments", onDelete: "CASCADE" });
 Assessment.belongsTo(GradingScheme, { foreignKey: "schemeId", as: "scheme" });
@@ -173,4 +183,5 @@ export {
   TermDetail,
   SchoolAsset,
   ReportTemplate,
+  StudentConduct,
 };

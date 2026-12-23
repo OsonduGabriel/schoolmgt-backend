@@ -5,6 +5,7 @@ import {
   updateClass,
   deleteClass,
   getStudentsInClass,
+  setClassMaster,
 } from "../services/classService.js";
 
 // Create a new class
@@ -89,6 +90,21 @@ export const getStudents = async (req, res, next) => {
       success: true,
       count: students.length,
       data: students
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Assign or remove the class master
+export const updateClassMaster = async (req, res, next) => {
+  try {
+    const schoolClass = await setClassMaster(req.params.id, req.body.teacherId);
+
+    return res.status(200).json({
+      success: true,
+      message: req.body.teacherId ? "Class master assigned." : "Class master removed.",
+      data: schoolClass,
     });
   } catch (error) {
     next(error);

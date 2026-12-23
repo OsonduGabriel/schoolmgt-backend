@@ -111,6 +111,25 @@
  *       403:
  *         description: User is not authorized
  *
+ * /api/v1/classes/{id}/class-master:
+ *   put:
+ *     summary: Assign or remove the class master (admin)
+ *     tags:
+ *       - Classes
+ *     parameters:
+ *       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               teacherId: { type: string, format: uuid, nullable: true }
+ *     responses:
+ *       200: { description: Saved }
+ *       404: { description: Class or teacher not found }
+ *
  * /api/v1/classes/{id}/students:
  *   get:
  *     summary: Get all students in a class
@@ -144,13 +163,15 @@ import {
   getById,
   update,
   remove,
-  getStudents
+  getStudents,
+  updateClassMaster
 } from "../controllers/classController.js";
 
 import {
   createClassValidator,
   updateClassValidator,
-  idParamValidator
+  idParamValidator,
+  classMasterValidator
 } from "../validators/classValidator.js";
 
 import { validateRequest } from "../middleware/validationMiddleware.js";
@@ -206,6 +227,15 @@ router.put(
   updateClassValidator,
   validateRequest,
   update
+);
+
+// Assign or remove the class master
+router.put(
+  "/:id/class-master",
+  authorizeRoles("admin"),
+  classMasterValidator,
+  validateRequest,
+  updateClassMaster
 );
 
 // Delete a class

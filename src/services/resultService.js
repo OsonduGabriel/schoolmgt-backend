@@ -1,4 +1,7 @@
 import { Op } from "sequelize";
+import { rollNumber, disciplineOf } from "../utils/reportData.js";
+import { classMasterName } from "./reportDataService.js";
+import { StudentConduct } from "../models/index.js";
 import { Result, Student, Subject, SchoolClass, School, ReportRemark, TeachingAssignment, Teacher, User } from "../models/index.js";
 import sequelize from "../config/database.js";
 import { calculateGrade, GRADE_SCALE } from "../utils/calculateGrade.js";
@@ -214,7 +217,7 @@ export async function getStudentTranscript(studentId) {
 export async function generateReportCard(studentId, term, session, options = {}) {
   const { notify = false } = options;
 
-  const student = await Student.findByPk(studentId, { include: [{ model: SchoolClass, attributes: ["id", "name", "arm"] }] });
+  const student = await Student.findByPk(studentId, { include: [{ model: SchoolClass, attributes: ["id", "name", "arm", "classMasterId"] }] });
 
   if (!student) {
     const error = new Error("Student not found.");
@@ -289,10 +292,15 @@ export async function generateReportCard(studentId, term, session, options = {})
   }
 
   const remarks = await ReportRemark.findOne({ where: { studentId, term, session } });
+  const conduct = await StudentConduct.findOne({ where: { studentId, term, session } });
 
   const reportCard = {
+    discipline: disciplineOf(conduct),
     student: {
       id: student.id,
+      rollNo: rollNumber(student.admissionNumber),
+      repeater: student.repeater,
+      classMaster: await classMasterName(student.SchoolClass?.classMasterId),
       name: `${student.firstName} ${student.lastName}`,
       admissionNumber: student.admissionNumber,
       email: student.email,

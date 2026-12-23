@@ -56,6 +56,13 @@ const Student = sequelize.define(
   },
 },
 
+  // Entered at registration; printed on the report card as Yes / No
+  repeater: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
+
   // Optional. A student only needs an email to get a login (and to receive result emails).
   // Unique per school when present; several students may have no email.
   email: {

@@ -24,6 +24,7 @@ export const createStudentWithAccountValidator = [
   body("dateOfBirth").isISO8601().withMessage("Date of birth must be a valid date."),
   body("admissionNumber").trim().notEmpty().withMessage("Admission number is required."),
   body("classId").isUUID().withMessage("A valid class is required."),
+  body("repeater").optional().isBoolean({ strict: true }).withMessage("Repeater must be true or false."),
   // The login email: normalized exactly like the login form does
   body("email")
     .trim()

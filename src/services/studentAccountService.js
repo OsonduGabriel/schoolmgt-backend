@@ -91,7 +91,7 @@ function accountResult(student, email, password, plain) {
 
 // data: { firstName, lastName, gender, dateOfBirth, admissionNumber, classId, email (already normalized), password? }
 export async function createStudentWithAccount(data) {
-  const { firstName, lastName, gender, dateOfBirth, admissionNumber, classId, email, password } = data;
+  const { firstName, lastName, gender, dateOfBirth, admissionNumber, classId, email, password, repeater } = data;
 
   // Same checks as a plain student create (all automatically limited to the caller's school)
   if (await Student.findOne({ where: { admissionNumber } })) {
@@ -115,7 +115,7 @@ export async function createStudentWithAccount(data) {
         { transaction }
       );
       return await Student.create(
-        { firstName, lastName, gender, dateOfBirth, admissionNumber, classId, email, userId: user.id },
+        { firstName, lastName, gender, dateOfBirth, admissionNumber, classId, email, repeater: repeater === true, userId: user.id },
         { transaction }
       );
     });
