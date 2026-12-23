@@ -3,6 +3,7 @@ import School from "../models/schoolModel.js";
 import { runUnscoped } from "../utils/tenantContext.js";
 import { hashPassword, comparePassword } from "../utils/hashPassword.js"
 import { generateToken } from "../utils/generateToken.js";
+import { studentAccessOpen, STUDENT_CLOSED_MESSAGE } from "../utils/studentAccess.js";
 
 function httpError(message, statusCode) {
   const error = new Error(message);
@@ -35,6 +36,11 @@ async function loginUserUnscoped(loginData) {
 
   if (!passwordMatch) {
     throw httpError("Invalid email or password.", 401);
+  }
+
+  // Checked after the password, like the school checks below
+  if (user.role === "student" && !studentAccessOpen()) {
+    throw httpError(STUDENT_CLOSED_MESSAGE, 403);
   }
 
   // Everyone except the super admin must belong to an active school.

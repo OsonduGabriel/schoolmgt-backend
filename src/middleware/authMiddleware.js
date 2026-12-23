@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import User from "../models/userModel.js";
 import School from "../models/schoolModel.js";
 import { runWithTenant, runUnscoped } from "../utils/tenantContext.js";
+import { studentAccessOpen, STUDENT_CLOSED_MESSAGE } from "../utils/studentAccess.js";
 
 dotenv.config();
 
@@ -47,6 +48,11 @@ export const authenticateUser = async (req, res, next) => {
 
     if (!user) {
       return deny(res, 401, "This account no longer exists.");
+    }
+
+    // 401 so that a student who is still signed in is signed out
+    if (user.role === "student" && !studentAccessOpen()) {
+      return deny(res, 401, STUDENT_CLOSED_MESSAGE);
     }
 
     if (user.role !== "super_admin") {

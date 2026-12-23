@@ -744,3 +744,7 @@ Notes:
 - Students have `repeater` (boolean, default false) on create, create-with-account and update.
 - Report cards: `student.rollNo` is the last two digits of the admission number (blank if it has none), plus `student.repeater`, `student.classMaster` and `discipline.*`.
 - Schema (applied by `sync` at startup): `classes.classMasterId`, `students.repeater`, new table `student_conduct`.
+
+## Student sign-in closed
+
+Students cannot sign in (403 at login, 401 for an existing session) unless `STUDENT_ACCESS=open` is set on the server; set `VITE_STUDENT_ACCESS=open` on the frontend to show the student login options again. Integration tests that sign students in need `STUDENT_ACCESS=open`.
