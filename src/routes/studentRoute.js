@@ -414,11 +414,11 @@ route.get(
   getById
 );
 
-// Update student
+// Update student (admin only: registration details such as class and repeater)
 route.put(
   "/:id",
   authenticateUser,
-  authorizeRoles("admin", "teacher"),
+  authorizeRoles("admin"),
   protectStudentAccountField,
   updateStudentValidator,
   validateRequest,

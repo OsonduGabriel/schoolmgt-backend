@@ -127,7 +127,7 @@ To check that students are kept out, run `tests/studentAccess.integration.test.j
 - Render's free web services block the usual email ports (25, 465, 587), so email does not send from a free instance.
 - The free web service sleeps when idle, so the first request is slow.
 - The schema is updated by `sequelize.sync` at startup; there are no migration files yet.
-- Transcripts still read the older CA + Exam marks, not the grading scheme.
+- A report card for a past term is still built from the student's current class, so print each term's cards before moving students up. Transcripts keep the class of each term (coefficients are the class's current ones).
 
 ## Authors
 

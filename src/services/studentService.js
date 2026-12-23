@@ -1,3 +1,4 @@
+import { Mark } from "../models/index.js";
 import { Op } from "sequelize"; //for searching
 import Student from "../models/studentModel.js";
 import SchoolClass from "../models/classModel.js";
@@ -80,6 +81,11 @@ export async function updateStudent(id, updatedData) {
   }
 
   await assertEmailFree(data.email, student.id);
+
+  // Marks entered before marks recorded their class belong to the class being left
+  if (data.classId && data.classId !== student.classId) {
+    await Mark.update({ classId: student.classId }, { where: { studentId: student.id, classId: null } });
+  }
 
   await student.update(data);
 

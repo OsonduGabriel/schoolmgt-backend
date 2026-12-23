@@ -22,6 +22,10 @@ const Mark = sequelize.define(
     term: { type: DataTypes.ENUM("First Term", "Second Term", "Third Term"), allowNull: false },
     session: { type: DataTypes.STRING, allowNull: false },
 
+    // The class the student was in when the mark was entered, so that old terms keep their own
+    // subjects, coefficients and classmates after a change of class. Null on older rows.
+    classId: { type: DataTypes.UUID, allowNull: true },
+
     score: { type: DataTypes.FLOAT, allowNull: false, validate: { min: 0 } },
   },
   {

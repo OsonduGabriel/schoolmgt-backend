@@ -72,6 +72,13 @@ test("roll number and repeater", { skip }, async () => {
   assert.deepEqual([made.rollNo, made.repeater], ["03", true]);
 });
 
+test("only the admin edits a student record", { skip }, async () => {
+  assert.equal((await call("PUT", `/students/${ctx.s2}`, ctx.plain.token, { repeater: false })).status, 403);
+  assert.equal((await call("PUT", `/students/${ctx.s2}`, ctx.master.token, { classId: ctx.class2 })).status, 403);
+  assert.equal((await call("GET", `/students/${ctx.s2}`, ctx.plain.token)).status, 200);
+  assert.equal((await card(ctx.s2)).body.data.student.repeater, true);
+});
+
 test("only the admin assigns the class master, and only a teacher of the school", { skip }, async () => {
   const put = (token, teacherId) => call("PUT", `/classes/${ctx.classId}/class-master`, token, { teacherId });
   assert.equal((await put(ctx.master.token, ctx.master.id)).status, 403);

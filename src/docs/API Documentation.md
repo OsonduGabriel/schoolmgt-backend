@@ -748,3 +748,11 @@ Notes:
 ## Student sign-in closed
 
 Students cannot sign in (403 at login, 401 for an existing session) unless `STUDENT_ACCESS=open` is set on the server; set `VITE_STUDENT_ACCESS=open` on the frontend to show the student login options again. Integration tests that sign students in need `STUDENT_ACCESS=open`.
+
+## Student records
+
+`PUT /students/:id` is now admin only (teachers could edit any student before). Teachers can still read students.
+
+## Transcripts from the grading scheme
+
+`GET /results/transcript/:studentId` returns terms with `system: "scheme"` (from sequence marks, with coefficients and position) or `"ca_exam"`, plus `overallAverage` and `overallOutOf` (null when the two are mixed). Marks now record `classId` (new nullable column); older marks are stamped with the old class when a student changes class.

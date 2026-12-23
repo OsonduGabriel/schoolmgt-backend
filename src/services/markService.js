@@ -12,7 +12,7 @@ function httpError(message, statusCode) {
 }
 
 // The school's scheme and the assessments used in this term
-async function loadScheme(term) {
+export async function loadScheme(term) {
   const scheme = await getScheme();
   if (!scheme) throw httpError("The grading scheme is not set up yet. Choose a preset or create one first.", 409);
   const assessments = activeAssessments(scheme.assessments, term);
@@ -145,7 +145,7 @@ export async function saveMarksBulk({ classId, subjectId, term, session, records
             counts.cleared += 1;
           }
         } else if (!current) {
-          await Mark.create({ studentId, subjectId, assessmentId: assessment.id, term, session, score }, { transaction });
+          await Mark.create({ classId, studentId, subjectId, assessmentId: assessment.id, term, session, score }, { transaction });
           counts.created += 1;
         } else if (current.score !== score) {
           await current.update({ score }, { transaction });

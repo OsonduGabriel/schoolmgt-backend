@@ -1,6 +1,7 @@
 import { Op } from "sequelize";
 import { rollNumber, disciplineOf } from "../utils/reportData.js";
 import { classMasterName } from "./reportDataService.js";
+import { schemeTerms } from "./transcriptService.js";
 import { StudentConduct } from "../models/index.js";
 import { Result, Student, Subject, SchoolClass, School, ReportRemark, TeachingAssignment, Teacher, User } from "../models/index.js";
 import sequelize from "../config/database.js";
@@ -176,10 +177,15 @@ export async function getStudentTranscript(studentId) {
       remark: r.remark,
     });
   }
-  const terms = [...groups.values()]
+  // Terms marked under the grading scheme replace any CA + Exam entry for the same term
+  const fromScheme = await schemeTerms(student);
+  for (const t of fromScheme) groups.delete(`${t.session}|${t.term}`);
+
+  const earlier = [...groups.values()]
     .map((g) => {
       const total = g.subjects.reduce((sum, x) => sum + x.totalScore, 0);
       return {
+        system: "ca_exam",
         ...g,
         subjects: g.subjects.sort((x, y) => x.name.localeCompare(y.name)),
         subjectCount: g.subjects.length,
@@ -188,10 +194,20 @@ export async function getStudentTranscript(studentId) {
         average: round2(total / g.subjects.length),
         passedSubjects: g.subjects.filter((x) => x.totalScore >= PASS_MARK).length,
       };
-    })
+    });
+  const terms = [...fromScheme, ...earlier]
     .sort((x, y) => x.session.localeCompare(y.session) || TERMS.indexOf(x.term) - TERMS.indexOf(y.term));
 
-  const allTotal = results.reduce((sum, r) => sum + r.totalScore, 0);
+  // One overall figure only when every term is on the same scale: the mean of the term averages
+  // under the scheme, the mean of all subject scores under CA + Exam.
+  let overallAverage = null;
+  let overallOutOf = 100;
+  if (fromScheme.length && !earlier.length && new Set(fromScheme.map((t) => t.outOf)).size === 1) {
+    overallAverage = round2(fromScheme.reduce((sum, t) => sum + t.average, 0) / fromScheme.length);
+    overallOutOf = fromScheme[0].outOf;
+  } else if (!fromScheme.length && results.length) {
+    overallAverage = round2(results.reduce((sum, r) => sum + r.totalScore, 0) / results.length);
+  }
 
   return {
     student: {
@@ -207,7 +223,8 @@ export async function getStudentTranscript(studentId) {
     passMark: PASS_MARK,
     results,
     terms,
-    overallAverage: results.length ? round2(allTotal / results.length) : null,
+    overallAverage,
+    overallOutOf,
   };
 }
 
