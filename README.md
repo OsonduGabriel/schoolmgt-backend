@@ -1,387 +1,134 @@
-# School Record Management API
+# PandaEdu API
 
-A RESTful API built with **Node.js**, **Express.js**, **PostgreSQL**, and **Sequelize ORM** for managing school records. The system provides secure authentication, role-based authorization, student management, teacher management, attendance tracking, class and subject management, and result processing.
+Backend of PandaEdu, a school record system for several schools at once: students, teachers, classes, subjects, attendance, marks and printed report cards. Each school sees only its own data.
 
----
+Node.js 20+ (ES modules), Express 5, Sequelize, PostgreSQL, JWT. The web app is in the `schoolmgt-frontend` repository.
 
-# Features
+## Who can do what
 
-## Authentication & Authorization
+| Role | Can |
+|---|---|
+| Super admin | Create, suspend and delete schools; manage their admins |
+| School admin | Everything inside one school |
+| Teacher | Enter marks, remarks and attendance for assigned classes; discipline and term attendance where they are class master |
+| Student | Sign-in is closed for now (see `STUDENT_ACCESS`) |
 
-- User registration
-- User login
-- JWT authentication
-- Password hashing with bcrypt
-- Role-based authorization (Admin, Teacher)
+There is no public registration. The super admin creates schools and their admins; admins create teachers.
 
-## Student Management
+## Run it locally
 
-- Create student
-- View all students
-- View student by ID
-- Update student
-- Delete student
-- Search students
-- Assign students to classes
+1. Create an empty PostgreSQL database.
+2. `npm install`
+3. Copy `.env.example` to `.env` and fill it in.
+4. `npm run dev` (or `npm start`). Tables are created and updated at startup.
+5. Create the first super admin, once (PowerShell):
 
-## Teacher Management
+```powershell
+$env:SUPER_ADMIN_EMAIL="you@example.com"
+$env:SUPER_ADMIN_PASSWORD="at-least-12-characters"
+node scripts/createSuperAdmin.js
+```
 
-- Create teacher profile
-- View all teachers
-- View teacher by ID
-- Update teacher
-- Delete teacher
+The API is at `http://localhost:3000/api/v1`; interactive docs are at `http://localhost:3000/api-docs`.
 
-## Class Management
+## Environment variables
 
-- Create class
-- View classes
-- Update class
-- Delete class
-- View students in a class
+| Name | Purpose |
+|---|---|
+| `DATABASE_URL` | Database connection string. Used instead of the `DB_*` values when set |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Database connection, for local use |
+| `JWT_SECRET` | Long random text that signs logins |
+| `JWT_EXPIRES_IN` | Login lifetime, e.g. `7d` |
+| `PORT` | Defaults to 3000 |
+| `NODE_ENV` | `production` on the server |
+| `CORS_ORIGINS` | Comma-separated web app addresses, no trailing slash |
+| `STUDENT_ACCESS` | `open` lets students sign in. Anything else keeps them out |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | Email (see Known limits) |
 
-## Subject Management
+## Deploy on Render
 
-- Create subject
-- Update subject
-- Delete subject
-- Assign teacher to subject
+Pushing to `main` deploys. Build command `npm install`, start command `npm start`, `NODE_VERSION=20`. Use the database's **Internal** URL as `DATABASE_URL`.
 
-## Attendance Management
+## Back up the database
 
-- Mark attendance
-- View attendance
-- Update attendance
-- Delete attendance
-- View attendance history
+Render's free PostgreSQL has no backups and expires 30 days after it is created; it is deleted 14 days later unless upgraded. Check your plan before entering real data.
 
-## Result Management
+1. Install the PostgreSQL command line tools (same major version as the database, or newer).
+2. In the Render dashboard, copy the database's **External Database URL**.
+3. In PowerShell, in this folder:
 
-- Record student results
-- Update results
-- Delete results
-- Generate student transcript
-- Generate report cards
-- Automatic grade calculation
+```powershell
+$env:DATABASE_URL="<external database url>"
+# only if pg_dump is not on your PATH; change 16 to your installed version
+$env:PG_DUMP="C:\Program Files\PostgreSQL\16\bin\pg_dump.exe"
+npm run backup
+```
 
-## Email Notifications
+The file is saved in `backups/`, which git ignores. It holds student data and password hashes, so keep it private and store a copy away from your computer.
 
-- Welcome emails
-- Result notification emails
-- Password reset email template
+To restore into a **new, empty** database:
 
----
+```powershell
+pg_restore --no-owner --no-privileges -d "<url of the empty database>" backups\<file>.dump
+```
 
-# Technologies Used
+Then set the web service's `DATABASE_URL` to the new database and redeploy.
 
-- Node.js
-- Express.js
-- PostgreSQL
-- Sequelize ORM
-- JSON Web Token (JWT)
-- bcryptjs
-- express-validator
-- Nodemailer
-- dotenv
+## Main endpoints (under `/api/v1`)
 
----
+| Path | What it covers |
+|---|---|
+| `/auth` | `POST /login`, `PUT /password` |
+| `/super/schools` | Schools and their admins (super admin) |
+| `/users` | School users, password reset |
+| `/classes` | Classes, class subjects and coefficients, `PUT /:id/class-master` |
+| `/subjects`, `/teachers`, `/assignments` | Subjects, teachers, who teaches what where |
+| `/students` | Student records, including `repeater` |
+| `/attendance` | Daily register |
+| `/conduct` | Term attendance and discipline for report cards |
+| `/grading`, `/marks` | Grading scheme (sequences, bands) and marks |
+| `/results` | Older CA + Exam marks, remarks, transcripts |
+| `/report-data`, `/term-details` | Report card data and term dates |
+| `/templates`, `/assets` | Excel card designs and school pictures |
 
-# Project Structure
+Request details are in `/api-docs` and `src/docs/API Documentation.md`. `CHANGES.md` records what changed.
+
+## Project layout
 
 ```text
-school-records-api/
-│
-├── src/
-│   ├── config/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── services/
-│   ├── utils/
-│   ├── validators/
-│   └── docs/
-│
-├── app.js
-├── package.json
-├── .env
-└── README.md
+app.js
+scripts/      super admin, backup, one-off migrations
+src/
+  routes/ validators/ controllers/ services/ models/
+  importer/   reads an Excel report card into a layout
+  utils/      grading rules, report data, tenant context
+  swagger/    docs/
+tests/
 ```
 
----
+Every school-owned model must import `models/tenantGuard.js`, have a `schoolId` column and be listed in `models/index.js`. The guard limits queries to the caller's school; services must still check that ids sent by the client exist in that school.
 
-# Installation
+## Tests
 
-## 1. Clone the repository
+`npm test` runs the unit tests; tests needing a running API are skipped. To include them, use a **throwaway** database, start the API, create a super admin, then run with these set:
 
-```bash
-git clone https://github.com/your-username/your-repository.git
+```powershell
+$env:API_URL="http://localhost:3000/api/v1"
+$env:SUPER_EMAIL="you@example.com"
+$env:SUPER_PASSWORD="that-password"
+$env:STUDENT_ACCESS="open"   # also set it for the API
+node --test --test-concurrency=1
 ```
 
-```bash
-cd school-records-api
-```
+To check that students are kept out, run `tests/studentAccess.integration.test.js` with `STUDENT_ACCESS` unset for both.
 
----
+## Known limits
 
-## 2. Install dependencies
+- Render's free web services block the usual email ports (25, 465, 587), so email does not send from a free instance.
+- The free web service sleeps when idle, so the first request is slow.
+- The schema is updated by `sequelize.sync` at startup; there are no migration files yet.
+- Transcripts still read the older CA + Exam marks, not the grading scheme.
 
-```bash
-npm install
-```
+## Authors
 
----
-
-## 3. Configure Environment Variables
-
-Create a `.env` file in the project root.
-
-```env
-PORT=3000
-
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=school_record_db
-DB_USER=postgres
-DB_PASSWORD=your_password
-
-JWT_SECRET=your_super_secret_key
-JWT_EXPIRES_IN=7d
-
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USER=example@gmail.com
-MAIL_PASS=your_app_password
-MAIL_FROM="School Record Management" <example@gmail.com>
-```
-
----
-
-## 4. Create PostgreSQL Database
-
-Create a PostgreSQL database named:
-
-```
-school_record_db
-```
-
----
-
-## 5. Start the Server
-
-Development mode
-
-```bash
-npm run dev
-```
-
-Production mode
-
-```bash
-npm start
-```
-
----
-
-# API Base URL
-
-```
-http://localhost:3000/api/v1
-```
-
----
-
-# Authentication
-
-Protected endpoints require a JWT access token.
-
-Example:
-
-```
-Authorization: Bearer <your_token>
-```
-
----
-
-# User Roles
-
-- Admin
-- Teacher
-
----
-
-# API Endpoints
-
-## Authentication
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/auth/register` | Register a new user |
-| POST | `/auth/login` | Login user |
-
----
-
-## Students
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/students` | Create student |
-| GET | `/students` | Get all students |
-| GET | `/students/:id` | Get student by ID |
-| PUT | `/students/:id` | Update student |
-| DELETE | `/students/:id` | Delete student |
-| GET | `/students/search` | Search students |
-| GET | `/students/class/:classId` | Get students by class |
-
----
-
-## Teachers
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/teachers` | Create teacher |
-| GET | `/teachers` | Get all teachers |
-| GET | `/teachers/:id` | Get teacher by ID |
-| PUT | `/teachers/:id` | Update teacher |
-| DELETE | `/teachers/:id` | Delete teacher |
-
----
-
-## Classes
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/classes` | Create class |
-| GET | `/classes` | Get all classes |
-| GET | `/classes/:id` | Get class by ID |
-| PUT | `/classes/:id` | Update class |
-| DELETE | `/classes/:id` | Delete class |
-| GET | `/classes/:id/students` | View students in a class |
-
----
-
-## Subjects
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/subjects` | Create subject |
-| GET | `/subjects` | Get all subjects |
-| GET | `/subjects/:id` | Get subject by ID |
-| PUT | `/subjects/:id` | Update subject |
-| DELETE | `/subjects/:id` | Delete subject |
-| PATCH | `/subjects/:id/assign-teacher` | Assign teacher to subject |
-
----
-
-## Attendance
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/attendance` | Mark attendance |
-| GET | `/attendance` | Get all attendance records |
-| GET | `/attendance/:id` | Get attendance by ID |
-| PUT | `/attendance/:id` | Update attendance |
-| DELETE | `/attendance/:id` | Delete attendance |
-| GET | `/attendance/student/:studentId` | Get attendance history for a student |
-
----
-
-## Results
-
-| Method | Endpoint | Description |
-|---------|----------|-------------|
-| POST | `/results` | Record result |
-| GET | `/results/:id` | Get result by ID |
-| PUT | `/results/:id` | Update result |
-| DELETE | `/results/:id` | Delete result |
-| GET | `/results/transcript/:studentId` | Get student transcript |
-| GET | `/results/report-card/:studentId/:term/:session` | Generate report card |
-
----
-
-# Database Models
-
-The application uses PostgreSQL with Sequelize ORM.
-
-Main models:
-
-- User
-- Teacher
-- Student
-- Class
-- Subject
-- Attendance
-- Result
-
-Relationships:
-
-- One User → One Teacher
-- One Class → Many Students
-- One Teacher → Many Subjects
-- One Student → Many Attendance Records
-- One Student → Many Results
-- One Subject → Many Results
-
----
-
-# Error Handling
-
-The API uses a centralized global error handler.
-
-Example response:
-
-```json
-{
-  "success": false,
-  "message": "Student not found."
-}
-```
-
----
-
-# Team Members
-
-## Osondu Gabriel
-
-**Responsibilities**
-
-- Database configuration
-- Sequelize models
-- Authentication
-- Authorization
-- Student management
-- Attendance management
-- API documentation
-
----
-
-## Sanni
-
-**Responsibilities**
-
-- Teacher management
-- Class management
-- Subject management
-- Result management
-- Email service
-- Project documentation
-
----
-
-# Future Improvements
-
-- Pagination
-- Advanced filtering
-- Student dashboard
-- Parent accounts
-- File uploads
-- PDF report card generation
-- Swagger/OpenAPI documentation
-- Unit testing
-- Integration testing
-
----
-
-# License
-
-This project was developed for educational purposes.
+Osondu Gabriel (owner and maintainer) and Sanni (teachers, classes, subjects and results).

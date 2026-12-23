@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
+    "backup": "node scripts/backupDatabase.js",
     "test": "node --test"
   },
   "keywords": [],
