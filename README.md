@@ -41,6 +41,7 @@ The API is at `http://localhost:3000/api/v1`; interactive docs are at `http://lo
 | `JWT_EXPIRES_IN` | Login lifetime, e.g. `7d` |
 | `PORT` | Defaults to 3000 |
 | `NODE_ENV` | `production` on the server |
+| `TRUST_PROXY` | Optional: number of proxies in front of the server, so the sign-in limit sees visitors' addresses |
 | `CORS_ORIGINS` | Comma-separated web app addresses, no trailing slash |
 | `STUDENT_ACCESS` | `open` lets students sign in. Anything else keeps them out |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | Email (see Known limits) |
@@ -85,6 +86,7 @@ Then set the web service's `DATABASE_URL` to the new database and redeploy.
 | `/subjects`, `/teachers`, `/assignments` | Subjects, teachers, who teaches what where |
 | `/students` | Student records, including `repeater` |
 | `/attendance` | Daily register |
+| `/promotions` | End-of-year promotion and its undo |
 | `/conduct` | Term attendance and discipline for report cards |
 | `/grading`, `/marks` | Grading scheme (sequences, bands) and marks |
 | `/results` | Older CA + Exam marks, remarks, transcripts |
@@ -122,12 +124,16 @@ node --test --test-concurrency=1
 
 To check that students are kept out, run `tests/studentAccess.integration.test.js` with `STUDENT_ACCESS` unset for both.
 
+## Sign-in limit
+
+After 10 wrong passwords for an email from one address (30 from anywhere) sign-in for it pauses for 15 minutes. Restarting the service clears the counts.
+
 ## Known limits
 
 - Render's free web services block the usual email ports (25, 465, 587), so email does not send from a free instance.
 - The free web service sleeps when idle, so the first request is slow.
 - The schema is updated by `sequelize.sync` at startup; there are no migration files yet.
-- A report card for a past term is still built from the student's current class, so print each term's cards before moving students up. Transcripts keep the class of each term (coefficients are the class's current ones).
+- Past results keep the class of that year once it has been closed with **Promotion**. Subject lists, coefficients and teacher names are the current ones, so print a year's report cards before changing them. Moving a student by editing their record does not record the old year.
 
 ## Authors
 

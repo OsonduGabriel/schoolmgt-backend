@@ -18,6 +18,9 @@ export const errorHandler = (error, req, res, next) => {
     message = "This record is linked to other records (for example attendance or results) and cannot be changed or deleted.";
   }
 
+  // the details of an unexpected failure stay in the server log
+  if (statusCode >= 500 && process.env.NODE_ENV !== "development") message = "Something went wrong. Please try again.";
+
   const response = {
     success: false,
     message

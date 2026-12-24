@@ -27,6 +27,7 @@ export const conductBodyValidator = [
   body("session").matches(SESSION).withMessage("Session must be in the format YYYY/YYYY."),
   body("records").isArray({ min: 1, max: 200 }).withMessage("Send between 1 and 200 records."),
   body("records.*.studentId").isUUID().withMessage("Invalid student ID."),
+  optional("promotionGranted").isBoolean({ strict: true }).withMessage("Promote anyway must be true or false."),
   optional("punishment").custom(shortText).withMessage("Punishment must be at most 100 characters."),
   optional("dismissal").custom(shortText).withMessage("Dismissal must be at most 100 characters."),
   optional("absences").custom(amount).withMessage("Total absences must be 0 or more."),

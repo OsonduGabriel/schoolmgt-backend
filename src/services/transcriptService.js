@@ -93,3 +93,12 @@ export async function schemeTerms(student) {
   }
   return terms;
 }
+
+// Annual averages of finished years: the third term is marked, or the year was closed by promotion.
+export function annualAverages(terms, closed = new Set()) {
+  const bySession = new Map();
+  for (const t of terms) bySession.set(t.session, [...(bySession.get(t.session) || []), t]);
+  return [...bySession.entries()]
+    .filter(([session, list]) => (closed.has(session) || list.some((t) => t.term === "Third Term")) && new Set(list.map((t) => t.outOf)).size === 1)
+    .map(([session, list]) => ({ session, average: Math.round((list.reduce((sum, t) => sum + t.average, 0) / list.length) * 100) / 100, outOf: list[0].outOf }));
+}

@@ -16,12 +16,13 @@ import TermDetail from "./termDetailModel.js";
 import SchoolAsset from "./schoolAssetModel.js";
 import ReportTemplate from "./reportTemplateModel.js";
 import StudentConduct from "./studentConductModel.js";
+import ClassHistory from "./classHistoryModel.js";
 
 
 // school - everything else 1:N
 // Every record below belongs to exactly one school. Deleting a school removes
 // all of its data (the super admin delete flow guards this).
-for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail, SchoolAsset, ReportTemplate, StudentConduct]) {
+for (const Model of [User, Teacher, Student, SchoolClass, Subject, Attendance, Result, TeachingAssignment, ReportRemark, GradingScheme, Assessment, ClassSubject, Mark, TermDetail, SchoolAsset, ReportTemplate, StudentConduct, ClassHistory]) {
   School.hasMany(Model, { foreignKey: "schoolId", onDelete: "CASCADE" });
   Model.belongsTo(School, { foreignKey: "schoolId" });
 }
@@ -143,6 +144,10 @@ Student.hasMany(StudentConduct, { foreignKey: "studentId", onDelete: "CASCADE" }
 StudentConduct.belongsTo(Student, { foreignKey: "studentId" });
 
 
+// past school years of a student; removed with the student
+Student.hasMany(ClassHistory, { foreignKey: "studentId", onDelete: "CASCADE" });
+ClassHistory.belongsTo(Student, { foreignKey: "studentId" });
+
 // grading scheme - assessments (SEQ1, SEQ2 ...); removed with the scheme
 GradingScheme.hasMany(Assessment, { foreignKey: "schemeId", as: "assessments", onDelete: "CASCADE" });
 Assessment.belongsTo(GradingScheme, { foreignKey: "schemeId", as: "scheme" });
@@ -184,4 +189,5 @@ export {
   SchoolAsset,
   ReportTemplate,
   StudentConduct,
+  ClassHistory,
 };

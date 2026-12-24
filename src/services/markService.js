@@ -1,3 +1,4 @@
+import { rosterWhere, inRoster } from "./rosterService.js";
 import { Op } from "sequelize";
 import sequelize from "../config/database.js";
 import { Mark, Student, Subject, SchoolClass, ClassSubject } from "../models/index.js";
@@ -46,7 +47,7 @@ export async function getMarksSheet({ classId, subjectId, term, session }, actor
   const classSubject = await ClassSubject.findOne({ where: { classId, subjectId } });
   const coefficient = classSubject ? classSubject.coefficient : 1;
 
-  const students = (await Student.findAll({ where: { classId } })).sort(byName);
+  const students = (await Student.findAll({ where: await rosterWhere(classId, session) })).sort(byName);
   const marks = students.length
     ? await Mark.findAll({
         where: { subjectId, term, session, studentId: { [Op.in]: students.map((s) => s.id) } },
@@ -123,7 +124,7 @@ export async function saveMarksBulk({ classId, subjectId, term, session, records
   }
 
   const studentIds = [...wanted.keys()];
-  const inClass = await Student.count({ where: { classId, id: { [Op.in]: studentIds } } });
+  const inClass = await Student.count({ where: await inRoster(classId, session, studentIds) });
   if (inClass !== studentIds.length) throw httpError("Every student must belong to the selected class.", 400);
 
   const existing = await Mark.findAll({
@@ -167,7 +168,7 @@ export async function getClassSummary({ classId, term, session }) {
   if (!schoolClass) throw httpError("Class not found.", 404);
 
   const { scheme, assessments } = await loadScheme(term);
-  const students = (await Student.findAll({ where: { classId } })).sort(byName);
+  const students = (await Student.findAll({ where: await rosterWhere(classId, session) })).sort(byName);
   const studentIds = students.map((s) => s.id);
 
   const keyById = new Map(assessments.map((a) => [a.id, a.key]));

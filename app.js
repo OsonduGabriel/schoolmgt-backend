@@ -11,6 +11,11 @@ import Routes from "./src/routes/index.js"
 dotenv.config();
 
 const app = express();
+app.disable("x-powered-by");
+
+// How many proxies sit in front of the server, so that req.ip is the visitor's address.
+// Unset = none trusted.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY));
 
 // CORS: allow the frontend origins listed in CORS_ORIGINS (comma separated).
 // Example: CORS_ORIGINS=http://localhost:5173,https://your-frontend.vercel.app

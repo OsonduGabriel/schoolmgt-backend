@@ -1,3 +1,5 @@
+import { getAnnual } from "./annualService.js";
+import { rosterWhere, inRoster } from "./rosterService.js";
 import { SchoolClass, Student, StudentConduct, Teacher, User } from "../models/index.js";
 import sequelize from "../config/database.js";
 
@@ -42,7 +44,7 @@ async function loadClass(actor, classId) {
 export async function getConductSheet({ classId, term, session }, actor) {
   const schoolClass = await loadClass(actor, classId);
   const students = await Student.findAll({
-    where: { classId },
+    where: await rosterWhere(classId, session),
     attributes: ["id", "firstName", "lastName", "admissionNumber"],
     order: [["lastName", "ASC"], ["firstName", "ASC"]],
   });
@@ -51,13 +53,21 @@ export async function getConductSheet({ classId, term, session }, actor) {
     : [];
   const byStudent = new Map(saved.map((r) => [r.studentId, r]));
 
+  const annual = term === "Third Term" ? await getAnnual({ classId, session }) : null;
+
   return {
     class: classShape(schoolClass),
     term,
     session,
+    annual: Boolean(annual),
     rows: students.map((s) => ({
       student: { id: s.id, firstName: s.firstName, lastName: s.lastName, admissionNumber: s.admissionNumber },
       ...Object.fromEntries(FIELDS.map((f) => [f, byStudent.get(s.id)?.[f] ?? null])),
+      ...(annual ? {
+        annualAverage: annual.students.get(s.id)?.average ?? null,
+        passed: annual.students.get(s.id)?.passed ?? null,
+        promotionGranted: byStudent.get(s.id)?.promotionGranted ?? false,
+      } : {}),
     })),
   };
 }
@@ -71,7 +81,7 @@ export async function saveConduct({ classId, term, session, records }, actor) {
 
   const latest = new Map(records.map((r) => [r.studentId, r]));
   const wanted = [...latest.values()];
-  const students = await Student.findAll({ where: { id: [...latest.keys()], classId }, attributes: ["id"] });
+  const students = await Student.findAll({ where: await inRoster(classId, session, [...latest.keys()]), attributes: ["id"] });
   if (students.length !== wanted.length) {
     throw httpError("One or more students were not found in this class.", 400);
   }
@@ -86,6 +96,7 @@ export async function saveConduct({ classId, term, session, records }, actor) {
           const value = clean(record[field]);
           changes[field] = value !== null && NUMBER_FIELDS.includes(field) ? Number(value) : value;
         }
+        if (term === "Third Term" && typeof record.promotionGranted === "boolean") changes.promotionGranted = record.promotionGranted;
         if (Object.keys(changes).length === 0) continue;
 
         const existing = await StudentConduct.findOne({ where: { studentId: record.studentId, term, session }, transaction });

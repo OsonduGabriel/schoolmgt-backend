@@ -1,8 +1,9 @@
+import { rosterWhere, inRoster, historyOf } from "./rosterService.js";
 import { Op } from "sequelize";
 import { rollNumber, disciplineOf } from "../utils/reportData.js";
 import { classMasterName } from "./reportDataService.js";
-import { schemeTerms } from "./transcriptService.js";
-import { StudentConduct } from "../models/index.js";
+import { schemeTerms, annualAverages } from "./transcriptService.js";
+import { StudentConduct, ClassHistory } from "../models/index.js";
 import { Result, Student, Subject, SchoolClass, School, ReportRemark, TeachingAssignment, Teacher, User } from "../models/index.js";
 import sequelize from "../config/database.js";
 import { calculateGrade, GRADE_SCALE } from "../utils/calculateGrade.js";
@@ -36,7 +37,7 @@ export async function recordResult(resultData, actor) {
   }
 
   // Teachers may only record marks for subjects and classes they are assigned to
-  await assertCanHandleResults(actor, subjectId, student.classId);
+  await assertCanHandleResults(actor, subjectId, (await historyOf(student.id, session))?.classId ?? student.classId);
 
   const existingResult = await Result.findOne({
     where: { studentId, subjectId, term, session }
@@ -225,6 +226,7 @@ export async function getStudentTranscript(studentId) {
     terms,
     overallAverage,
     overallOutOf,
+    annual: annualAverages(fromScheme, new Set((await ClassHistory.findAll({ where: { studentId }, attributes: ["session"] })).map((h) => h.session))),
   };
 }
 
@@ -260,8 +262,11 @@ export async function generateReportCard(studentId, term, session, options = {})
   const totalScore = results.reduce((sum, result) => sum + result.totalScore, 0);
   const average = Number((totalScore / results.length).toFixed(2));
 
-  // ---- the class: everyone currently in the student's class
-  const classmates = await Student.findAll({ where: { classId: student.classId }, attributes: ["id"] });
+  // ---- the class the student was in that year, and everyone who was in it
+  const past = await historyOf(student.id, session);
+  const classId = past?.classId ?? student.classId;
+  const schoolClass = past ? await SchoolClass.findByPk(classId) : student.SchoolClass;
+  const classmates = await Student.findAll({ where: await rosterWhere(classId, session), attributes: ["id"] });
   const classmateIds = classmates.map((c) => c.id);
   const classResults = await Result.findAll({
     where: { term, session, studentId: { [Op.in]: classmateIds } },
@@ -296,7 +301,7 @@ export async function generateReportCard(studentId, term, session, options = {})
 
   // ---- teachers per subject in this class (co-teachers are all listed)
   const assignments = await TeachingAssignment.findAll({
-    where: { classId: student.classId, subjectId: { [Op.in]: results.map((r) => r.subjectId) } },
+    where: { classId, subjectId: { [Op.in]: results.map((r) => r.subjectId) } },
     include: [{ model: Teacher, as: "teacher", attributes: ["id"], include: [{ model: User, attributes: ["firstName", "lastName"] }] }],
     order: [["createdAt", "ASC"]],
   });
@@ -316,14 +321,14 @@ export async function generateReportCard(studentId, term, session, options = {})
     student: {
       id: student.id,
       rollNo: rollNumber(student.admissionNumber),
-      repeater: student.repeater,
-      classMaster: await classMasterName(student.SchoolClass?.classMasterId),
+      repeater: past ? past.repeater : student.repeater,
+      classMaster: past ? past.classMasterName : await classMasterName(student.SchoolClass?.classMasterId),
       name: `${student.firstName} ${student.lastName}`,
       admissionNumber: student.admissionNumber,
       email: student.email,
       gender: student.gender,
       dateOfBirth: student.dateOfBirth,
-      className: student.SchoolClass ? [student.SchoolClass.name, student.SchoolClass.arm].filter(Boolean).join(" ") : null,
+      className: schoolClass ? [schoolClass.name, schoolClass.arm].filter(Boolean).join(" ") : null,
     },
     school: await schoolInfo(student.schoolId),
     term,
@@ -395,7 +400,7 @@ export async function getMarksSheet({ classId, subjectId, term, session }, actor
   await assertCanHandleResults(actor, subjectId, classId);
 
   const students = await Student.findAll({
-    where: { classId },
+    where: await rosterWhere(classId, session),
     attributes: ["id", "firstName", "lastName", "admissionNumber"],
     order: [["lastName", "ASC"], ["firstName", "ASC"]],
   });
@@ -429,7 +434,7 @@ export async function saveMarksBulk({ classId, subjectId, term, session, records
   for (const record of records) latest.set(record.studentId, record);
   const wanted = [...latest.values()];
 
-  const students = await Student.findAll({ where: { id: wanted.map((r) => r.studentId), classId }, attributes: ["id"] });
+  const students = await Student.findAll({ where: await inRoster(classId, session, wanted.map((r) => r.studentId)), attributes: ["id"] });
   if (students.length !== wanted.length) {
     throw httpError("One or more students were not found in this class.", 400);
   }
@@ -477,7 +482,7 @@ export async function getClassSummary({ classId, term, session }) {
   const { schoolClass } = await loadClassAndSubject(classId);
 
   const students = await Student.findAll({
-    where: { classId },
+    where: await rosterWhere(classId, session),
     attributes: ["id", "firstName", "lastName", "admissionNumber"],
     order: [["lastName", "ASC"], ["firstName", "ASC"]],
   });
@@ -539,7 +544,7 @@ export async function getRemarksSheet({ classId, term, session }, actor) {
   await assertCanUseClass(actor, classId);
 
   const students = await Student.findAll({
-    where: { classId },
+    where: await rosterWhere(classId, session),
     attributes: ["id", "firstName", "lastName", "admissionNumber"],
     order: [["lastName", "ASC"], ["firstName", "ASC"]],
   });
@@ -574,7 +579,7 @@ export async function saveRemarksBulk({ classId, term, session, records }, actor
   for (const record of records) latest.set(record.studentId, record);
   const wanted = [...latest.values()];
 
-  const students = await Student.findAll({ where: { id: wanted.map((r) => r.studentId), classId }, attributes: ["id"] });
+  const students = await Student.findAll({ where: await inRoster(classId, session, wanted.map((r) => r.studentId)), attributes: ["id"] });
   if (students.length !== wanted.length) {
     throw httpError("One or more students were not found in this class.", 400);
   }

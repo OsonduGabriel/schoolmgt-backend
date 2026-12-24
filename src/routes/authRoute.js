@@ -1,3 +1,4 @@
+import { loginLimiter } from "../middleware/loginLimiter.js"
 /**
  * @swagger
  * tags:
@@ -108,7 +109,7 @@ import { authenticateUser } from "../middleware/authMiddleware.js"
 const route = express.Router()
 
 //login as a user
-route.post("/login", loginValidator, validateRequest, login)
+route.post("/login", loginValidator, validateRequest, loginLimiter, login)
 
 //change your own password
 route.put("/password", authenticateUser, changePasswordValidator, validateRequest, updatePassword)

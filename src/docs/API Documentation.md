@@ -756,3 +756,15 @@ Students cannot sign in (403 at login, 401 for an existing session) unless `STUD
 ## Transcripts from the grading scheme
 
 `GET /results/transcript/:studentId` returns terms with `system: "scheme"` (from sequence marks, with coefficients and position) or `"ca_exam"`, plus `overallAverage` and `overallOutOf` (null when the two are mixed). Marks now record `classId` (new nullable column); older marks are stamped with the old class when a student changes class.
+
+## End-of-year promotion
+
+`GET/POST/DELETE /promotions` (admin). Each promoted or repeating student gets a `class_history` row (new table) for the year that ended. Report cards, mark sheets, class results, remarks and discipline for that year read it. Repeaters get `repeater = true`, promoted students `false`. A class referred to by history cannot be deleted.
+
+## Annual results
+
+Third term report data carries `annual` (term averages and positions, annual average, position, `decision` PASSED / FAILED; the annual average uses the terms available) and the annual class profile. `PUT /conduct` accepts `promotionGranted` for the third term (new column). `GET /promotions` returns a suggestion per student. Transcripts list annual averages.
+
+## Sign-in limit and hardening
+
+`POST /auth/login` answers 429 for 15 minutes after 10 wrong passwords for an email from one address, or 30 from anywhere. Optional `TRUST_PROXY` (number of proxies). Unexpected server errors no longer return their details. Unused packages `mongoose`, `bcryptjs` and `morgan` removed.

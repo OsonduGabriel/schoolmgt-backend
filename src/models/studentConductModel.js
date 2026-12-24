@@ -26,6 +26,9 @@ const StudentConduct = sequelize.define(
     lateness: count(),   // hours
     suspension: count(), // days
     dismissal: { type: DataTypes.STRING(100), allowNull: true },
+
+    // Third term only: move the student up although the annual average is below the pass mark
+    promotionGranted: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   },
   {
     tableName: "student_conduct",

@@ -1,3 +1,5 @@
+import { Op } from "sequelize";
+import { ClassHistory } from "../models/index.js";
 import { SchoolClass, Student, Teacher, User } from "../models/index.js";
 
 // The class master's name travels with the class list
@@ -98,6 +100,13 @@ export async function deleteClass(id) {
     const error = new Error(
       "Cannot delete a class that still has students assigned to it."
     );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  // past report cards name the class a student was in
+  if (await ClassHistory.count({ where: { [Op.or]: [{ classId: id }, { movedToClassId: id }] } })) {
+    const error = new Error("Cannot delete a class that past school years refer to.");
     error.statusCode = 400;
     throw error;
   }

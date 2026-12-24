@@ -1,5 +1,7 @@
+import { getAnnual } from "./annualService.js";
+import { historyOf } from "./rosterService.js";
 import { Op } from "sequelize";
-import { Student, SchoolClass, School, ReportRemark, TermDetail, TeachingAssignment, Teacher, User, StudentConduct } from "../models/index.js";
+import { Student, SchoolClass, School, ReportRemark, TermDetail, TeachingAssignment, Teacher, User, StudentConduct, ClassHistory } from "../models/index.js";
 import { getScheme } from "./gradingService.js";
 import { getClassSummary } from "./markService.js";
 import { buildStudentReportData } from "../utils/reportData.js";
@@ -42,29 +44,37 @@ export async function classMasterName(classMasterId) {
   return teacher?.User ? `${teacher.User.firstName} ${teacher.User.lastName}` : null;
 }
 
+// the student as they were in a closed year (the repeater flag changes at promotion)
+const asOf = (student, past) => (past ? { ...student.get({ plain: true }), repeater: past.repeater } : student);
+
 // One student's full report-card data for a term
 export async function getStudentReportData(studentId, term, session) {
   const student = await Student.findByPk(studentId, { include: [{ model: SchoolClass, attributes: ["id", "name", "arm", "classMasterId"] }] });
   if (!student) throw httpError("Student not found.", 404);
-  if (!student.classId) throw httpError("This student is not in a class yet.", 409);
+  // a closed year is read from the record made at promotion
+  const past = await historyOf(studentId, session);
+  const classId = past?.classId ?? student.classId;
+  if (!classId) throw httpError("This student is not in a class yet.", 409);
+  const schoolClass = past ? await SchoolClass.findByPk(classId) : student.SchoolClass;
 
-  const summary = await getClassSummary({ classId: student.classId, term, session });
+  const summary = await getClassSummary({ classId, term, session });
   const row = summary.rows.find((r) => r.studentId === student.id);
   if (!row) throw httpError("Student not found in the class.", 404);
 
   const [scheme, school, teachersBySubject, remarks, termDetail, conduct, classMaster] = await Promise.all([
     getScheme(),
     schoolInfo(student.schoolId),
-    teachersOfClass(student.classId),
+    teachersOfClass(classId),
     ReportRemark.findOne({ where: { studentId, term, session } }),
     TermDetail.findOne({ where: { term, session } }),
     StudentConduct.findOne({ where: { studentId, term, session } }),
-    classMasterName(student.SchoolClass?.classMasterId),
+    past ? past.classMasterName : classMasterName(student.SchoolClass?.classMasterId),
   ]);
 
   return buildStudentReportData({
-    school, student, className: classLabel(student.SchoolClass), term, session,
+    school, student: asOf(student, past), className: classLabel(schoolClass), term, session,
     scheme, summary, row, teachersBySubject, remarks, termDetail, conduct, classMaster,
+    annual: term === "Third Term" ? await getAnnual({ classId, session }) : null,
   });
 }
 
@@ -87,13 +97,17 @@ export async function getClassReportData(classId, term, session) {
     studentIds.length ? StudentConduct.findAll({ where: { term, session, studentId: { [Op.in]: studentIds } } }) : [],
     classMasterName(schoolClass.classMasterId),
   ]);
+  const history = studentIds.length ? await ClassHistory.findAll({ where: { session, classId, studentId: { [Op.in]: studentIds } } }) : [];
+  const pastById = new Map(history.map((h) => [h.studentId, h]));
   const conductById = new Map(conductRows.map((r) => [r.studentId, r]));
   const remarksById = new Map(remarkRows.map((r) => [r.studentId, r]));
 
+  const annual = term === "Third Term" ? await getAnnual({ classId, session }) : null;
   const cards = summary.rows.map((row) =>
     buildStudentReportData({
-      school, student: studentById.get(row.studentId), className: classLabel(schoolClass), term, session,
-      scheme, summary, row, teachersBySubject, remarks: remarksById.get(row.studentId), termDetail, conduct: conductById.get(row.studentId), classMaster,
+      school, student: asOf(studentById.get(row.studentId), pastById.get(row.studentId)), className: classLabel(schoolClass), term, session,
+      scheme, summary, row, teachersBySubject, remarks: remarksById.get(row.studentId), termDetail, conduct: conductById.get(row.studentId),
+      classMaster: history.length ? history[0].classMasterName : classMaster, annual,
     })
   );
 

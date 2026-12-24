@@ -23,6 +23,20 @@ export const NO_CONDUCT = { punishment: null, absences: null, lateness: null, su
 export const disciplineOf = (conduct) =>
   Object.fromEntries(Object.keys(NO_CONDUCT).map((key) => [key, conduct?.[key] ?? null]));
 
+function annualFields(a) {
+  const term = (i) => a?.terms[i] || {};
+  return {
+    term1Average: term(0).average ?? null, term1Position: ordinal(term(0).position ?? null),
+    term2Average: term(1).average ?? null, term2Position: ordinal(term(1).position ?? null),
+    term3Average: term(2).average ?? null, term3Position: ordinal(term(2).position ?? null),
+    average: a?.average ?? null,
+    position: ordinal(a?.position ?? null),
+    appreciation: a?.appreciation ?? null,
+    passed: a?.passed ?? null,
+    decision: a?.decision ?? null,
+  };
+}
+
 const fullName = (s) => [s.firstName, s.lastName].filter(Boolean).join(" ");
 
 export function buildStudentReportData({
@@ -40,6 +54,7 @@ export function buildStudentReportData({
   issuedOn = new Date().toISOString().slice(0, 10),
   conduct = null,     // discipline and attendance entered for this student and term
   classMaster = null, // name of the class master
+  annual = null,      // result of getAnnual, for the third term only
 }) {
   const subjects = summary.subjects.map((s) => {
     const r = row.subjectResults[s.subjectId];
@@ -138,7 +153,9 @@ export function buildStudentReportData({
       honourRoll: row.honourRoll,
       workHardIn: subjects.filter((s) => weak.has(s.subjectId)).map((s) => s.name),
     },
-    profile: summary.profile,
+    // the third term card is the annual card: its class profile is the annual one
+    profile: annual ? annual.profile : summary.profile,
+    annual: annual ? annualFields(annual.students.get(student.id)) : null,
     remarks: {
       teacher: remarks?.teacherRemark ?? null,
       principal: remarks?.principalRemark ?? null,
