@@ -118,3 +118,7 @@ Third term report data carries `annual` (term averages and positions, annual ave
 ## Sign-in limit and hardening
 
 `POST /auth/login` answers 429 for 15 minutes after 10 wrong passwords for an email from one address, or 30 from anywhere. Optional `TRUST_PROXY` (number of proxies). Unexpected server errors no longer return their details. Unused packages `mongoose`, `bcryptjs` and `morgan` removed.
+
+## School profile
+
+`GET /school` (admin, teacher) and `PUT /school` (admin): motto, address, phone, email. New column `schools.motto`; report data includes `school.motto`.

@@ -86,6 +86,7 @@ Then set the web service's `DATABASE_URL` to the new database and redeploy.
 | `/subjects`, `/teachers`, `/assignments` | Subjects, teachers, who teaches what where |
 | `/students` | Student records, including `repeater` |
 | `/attendance` | Daily register |
+| `/school` | The school's own motto, address, telephone and email |
 | `/promotions` | End-of-year promotion and its undo |
 | `/conduct` | Term attendance and discipline for report cards |
 | `/grading`, `/marks` | Grading scheme (sequences, bands) and marks |

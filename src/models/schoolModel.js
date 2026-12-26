@@ -39,6 +39,12 @@ const School = sequelize.define(
       allowNull: true,
     },
 
+    // Printed under the header of the report card
+    motto: {
+      type: DataTypes.STRING(150),
+      allowNull: true,
+    },
+
     // A suspended school cannot log in or use the API; nothing is deleted.
     status: {
       type: DataTypes.ENUM("active", "suspended"),

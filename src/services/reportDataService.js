@@ -14,8 +14,8 @@ function httpError(message, statusCode) {
 
 // School is not tenant scoped, so it is looked up by the id of the student's school
 async function schoolInfo(schoolId) {
-  const school = schoolId ? await School.findByPk(schoolId, { attributes: ["name", "address", "phone", "email"] }) : null;
-  return school ? { name: school.name, address: school.address, phone: school.phone, email: school.email } : null;
+  const school = schoolId ? await School.findByPk(schoolId, { attributes: ["name", "address", "phone", "email", "motto"] }) : null;
+  return school ? { name: school.name, address: school.address, phone: school.phone, email: school.email, motto: school.motto } : null;
 }
 
 // Teachers of each subject in the class (co-teachers all listed)

@@ -18,6 +18,7 @@ import templateRoutes from "./templateRoute.js"
 import assetRoutes from "./assetRoute.js"
 import conductRoutes from "./conductRoute.js"
 import promotionRoutes from "./promotionRoute.js"
+import schoolProfileRoutes from "./schoolProfileRoute.js"
 
 const route = express.Router()
 
@@ -40,5 +41,6 @@ route.use("/templates", templateRoutes)
 route.use("/assets", assetRoutes)
 route.use("/conduct", conductRoutes)
 route.use("/promotions", promotionRoutes)
+route.use("/school", schoolProfileRoutes)
 
 export default route
