@@ -34,11 +34,11 @@
  *   put: { summary: Rename (admin), tags: [Report templates], responses: { 200: { description: Renamed } } }
  *   delete: { summary: Delete the template and its pictures (admin), tags: [Report templates], responses: { 200: { description: Deleted } } }
  * /api/v1/templates/{id}/layout:
- *   put: { summary: Save the layout after editing it in the card designer; body { layout } (admin), tags: [Report templates], responses: { 200: { description: Saved }, 400: { description: Not a valid layout } } }
+ *   put: { summary: "Save the layout after editing it in the card designer; body { layout } (admin)", tags: [Report templates], responses: { 200: { description: Saved }, 400: { description: Not a valid layout } } }
  * /api/v1/templates/{id}/sheets:
  *   get: { summary: Sheets of the stored file (admin), tags: [Report templates], responses: { 200: { description: Sheets } } }
  * /api/v1/templates/{id}/reimport:
- *   post: { summary: Import another sheet of the stored file; body { sheetName } (admin), tags: [Report templates], responses: { 200: { description: Template } } }
+ *   post: { summary: "Import another sheet of the stored file; body { sheetName } (admin)", tags: [Report templates], responses: { 200: { description: Template } } }
  * /api/v1/templates/{id}/activate:
  *   post: { summary: Use this design for report cards (admin), tags: [Report templates], responses: { 200: { description: Template } } }
  */
