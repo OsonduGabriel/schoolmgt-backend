@@ -29,7 +29,7 @@ export async function getConductClasses(actor) {
   return classes.map(classShape);
 }
 
-async function loadClass(actor, classId) {
+export async function loadClass(actor, classId) {
   const schoolClass = await SchoolClass.findByPk(classId);
   if (!schoolClass) throw httpError("Class not found.", 404);
   if (actor.role !== "admin") {

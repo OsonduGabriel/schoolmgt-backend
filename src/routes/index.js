@@ -17,6 +17,7 @@ import termDetailRoutes from "./termDetailRoute.js"
 import templateRoutes from "./templateRoute.js"
 import assetRoutes from "./assetRoute.js"
 import conductRoutes from "./conductRoute.js"
+import analysisRoutes from "./analysisRoute.js"
 import promotionRoutes from "./promotionRoute.js"
 import schoolProfileRoutes from "./schoolProfileRoute.js"
 
@@ -40,6 +41,7 @@ route.use("/term-details", termDetailRoutes)
 route.use("/templates", templateRoutes)
 route.use("/assets", assetRoutes)
 route.use("/conduct", conductRoutes)
+route.use("/analysis", analysisRoutes)
 route.use("/promotions", promotionRoutes)
 route.use("/school", schoolProfileRoutes)
 

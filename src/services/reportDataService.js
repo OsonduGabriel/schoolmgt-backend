@@ -19,7 +19,7 @@ async function schoolInfo(schoolId) {
 }
 
 // Teachers of each subject in the class (co-teachers all listed)
-async function teachersOfClass(classId) {
+export async function teachersOfClass(classId) {
   const assignments = await TeachingAssignment.findAll({
     where: { classId },
     include: [{ model: Teacher, as: "teacher", attributes: ["id"], include: [{ model: User, attributes: ["firstName", "lastName"] }] }],

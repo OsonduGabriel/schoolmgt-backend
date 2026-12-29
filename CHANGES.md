@@ -1,3 +1,7 @@
+## Subject analysis
+
+`GET /analysis/subjects?classId&term&session`: per-subject performance of a class (admin, or its class master). No schema change.
+
 # Card designer: edit an imported report card (step 5 of template-driven report cards)
 
 * New endpoint `PUT /templates/:id/layout` (admin; body `{ layout }`): saves a layout edited in the new frontend card designer. The shape is checked on the server (version 1, block and item kinds, picture fields `images.<ref>`, text length, at most 60 blocks, 1.5 MB); the template is marked `report.edited = true`. Importing the sheet again restores the Excel version and clears the mark.
