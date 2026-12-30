@@ -6,7 +6,7 @@ export const normalise = (s) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[:.]+\s*$/g, "")
+    .replace(/[\s:.]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
 

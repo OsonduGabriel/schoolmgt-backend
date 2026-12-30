@@ -126,3 +126,5 @@ Third term report data carries `annual` (term averages and positions, annual ave
 ## School profile
 
 `GET /school` (admin, teacher) and `PUT /school` (admin): motto, address, phone, email. New column `schools.motto`; report data includes `school.motto`.
+
+- Fail rate added to subject analysis. Uploaded card designs: Roll No and Class master are now filled per student.

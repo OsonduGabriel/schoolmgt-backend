@@ -78,6 +78,7 @@ test("figures per subject, by gender and against the previous term", { skip }, a
   const s = r.body.data.subjects[0];
   assert.deepEqual([s.sat, s.missing, s.average, s.highest, s.lowest, s.passed, s.failed, s.passRate, s.change], [2, 0, 11.5, 17, 6, 1, 1, 50, null]);
   assert.deepEqual([s.male.passRate, s.female.passRate], [100, 0]);
+  assert.deepEqual([s.failRate, s.male.failRate, s.female.failRate], [50, 0, 100]);
   assert.deepEqual(s.assessments.map((a) => [a.key, a.entered, a.average]), [["SEQ1", 2, 11], ["SEQ2", 1, 18]]);
   assert.equal(s.bands.reduce((n, b) => n + b.count, 0), 2);
   assert.equal(s.students[0].id, ctx.s2);

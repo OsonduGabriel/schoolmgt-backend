@@ -1,3 +1,4 @@
+import { repairLayout } from "../importer/repairLayout.js";
 import sequelize from "../config/database.js";
 import { ReportTemplate, SchoolAsset, School } from "../models/index.js";
 import { getTenant } from "../utils/tenantContext.js";
@@ -30,7 +31,7 @@ async function full(t) {
   const assets = await SchoolAsset.findAll({ where: { templateId: t.id }, attributes: { exclude: ["data"] } });
   return {
     ...summary(t),
-    layout: t.layout, warnings: t.warnings, notes: t.notes, report: t.report,
+    layout: repairLayout(t.layout), warnings: t.warnings, notes: t.notes, report: t.report,
     images: assets.map((a) => ({ ref: a.ref, assetId: a.id, mime: a.mime })),
   };
 }

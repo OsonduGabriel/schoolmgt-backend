@@ -23,12 +23,13 @@ export function analyseSubjects({ summaries, term, scheme, genders = new Map(), 
     const gender = (g) => {
       const list = marked.filter((x) => genders.get(x.row.student.id) === g);
       const ok = list.filter((x) => x.res.passed).length;
-      return { sat: list.length, passed: ok, passRate: rate(ok, list.length) };
+      return { sat: list.length, passed: ok, failed: list.length - ok, passRate: rate(ok, list.length), failRate: rate(list.length - ok, list.length) };
     };
 
     const trend = summaries.map(({ term: name, summary }) => {
       const list = marksIn(summary, id);
-      return { term: name, average: mean(list.map((x) => x.res.average)), passRate: rate(list.filter((x) => x.res.passed).length, list.length) };
+      const ok = list.filter((x) => x.res.passed).length;
+      return { term: name, average: mean(list.map((x) => x.res.average)), passRate: rate(ok, list.length), failRate: rate(list.length - ok, list.length) };
     });
     const now = trend[index];
     const before = index > 0 ? trend[index - 1] : null;
@@ -52,6 +53,7 @@ export function analyseSubjects({ summaries, term, scheme, genders = new Map(), 
       passed,
       failed: marked.length - passed,
       passRate: now.passRate,
+      failRate: now.failRate,
       change: before && before.average !== null && now.average !== null ? round2(now.average - before.average) : null,
       male: gender("Male"),
       female: gender("Female"),
