@@ -98,3 +98,17 @@ test("only the admin and the class master of the class may read it", { skip }, a
   assert.equal((await analysis(null)).status, 401);
   assert.equal((await analysis(ctx.admin, "Fourth Term")).status, 400);
 });
+
+test("school overview: every class and subject, weakest first, admin only", { skip }, async () => {
+  const get = (token, term = TERM) => call("GET", `/analysis/school?term=${enc(term)}&session=${enc(SESSION)}`, token);
+  const r = await get(ctx.admin);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const d = r.body.data;
+  assert.deepEqual([d.school.students, d.school.sat, d.school.passed, d.school.failRate, d.school.average], [2, 2, 1, 50, 11.5]);
+  assert.equal(d.classes.length, 1); // the empty class is left out
+  assert.deepEqual([d.subjects[0].name, d.subjects[0].classes, d.subjects[0].passRate], ["Mathematics", 1, 50]);
+  assert.deepEqual([d.classSubjects[0].class.id, d.classSubjects[0].failed], [ctx.classId, 1]);
+  assert.equal((await get(ctx.master.token)).status, 403);
+  assert.equal((await get(ctx.other)).status, 409); // that school has no grading scheme
+  assert.equal((await get(ctx.admin, "Fourth Term")).status, 400);
+});

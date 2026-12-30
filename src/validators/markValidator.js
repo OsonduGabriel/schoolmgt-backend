@@ -16,6 +16,9 @@ export const summaryValidator = [
   query("session").matches(SESSION).withMessage("Session must be in the format YYYY/YYYY."),
 ];
 
+// the same term and session rules, without a class
+export const overviewValidator = summaryValidator.slice(1);
+
 export const bulkValidator = [
   body("classId").isUUID().withMessage("A valid class is required."),
   body("subjectId").isUUID().withMessage("A valid subject is required."),

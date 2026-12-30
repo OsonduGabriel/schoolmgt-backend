@@ -1,3 +1,7 @@
+## School overview
+
+`GET /analysis/school?term&session` (admin): pass and fail rates of every class and subject. No schema change.
+
 ## Subject analysis
 
 `GET /analysis/subjects?classId&term&session`: per-subject performance of a class (admin, or its class master). No schema change.
