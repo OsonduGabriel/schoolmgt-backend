@@ -26,6 +26,8 @@ test("an admin edits their own school's details; the motto reaches the report ca
   assert.deepEqual([r.body.data.motto, r.body.data.address, r.body.data.name, r.body.data.phone], ["Quality Knowledge", "Limbe road", `Profile ${run}`, "670000000"]);
   assert.equal((await call("PUT", "/school", admin, { email: "nope" })).status, 400);
   assert.equal((await call("PUT", "/school", admin, { motto: "x".repeat(151) })).status, 400);
+  assert.equal((await call("PUT", "/school", admin, { cardDesign: "modern" })).body.data.cardDesign, "modern");
+  assert.equal((await call("PUT", "/school", admin, { cardDesign: "<x>" })).status, 400);
   assert.equal((await call("GET", "/school", null)).status, 401);
 
   await call("POST", "/teachers/with-account", admin, { firstName: "T", lastName: "T", email: `t-${run}@sp.test`, staffId: `T${run}`, password: "TeacherPass12345" });

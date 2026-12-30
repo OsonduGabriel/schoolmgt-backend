@@ -1,3 +1,7 @@
+## Ready-made card templates
+
+`PUT /school` accepts `cardDesign` (new column `schools.cardDesign`, added at startup).
+
 ## School overview
 
 `GET /analysis/school?term&session` (admin): pass and fail rates of every class and subject. No schema change.

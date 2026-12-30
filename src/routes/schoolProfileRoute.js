@@ -21,6 +21,7 @@
  *               address: { type: string }
  *               phone: { type: string }
  *               email: { type: string }
+ *               cardDesign: { type: string, description: "Id of a ready-made report card template" }
  *     responses:
  *       200: { description: Saved }
  */
@@ -32,14 +33,15 @@ import { authenticateUser } from "../middleware/authMiddleware.js";
 import { authorizeRoles } from "../middleware/roleMiddleware.js";
 import { validateRequest } from "../middleware/validationMiddleware.js";
 
-const EDITABLE = { motto: 150, address: 200, phone: 50, email: 150 };
+const EDITABLE = { motto: 150, address: 200, phone: 50, email: 150, cardDesign: 30 };
 
-const shape = (s) => ({ name: s.name, code: s.code, motto: s.motto, address: s.address, phone: s.phone, email: s.email });
+const shape = (s) => ({ name: s.name, code: s.code, motto: s.motto, address: s.address, phone: s.phone, email: s.email, cardDesign: s.cardDesign });
 
 const validators = [
   ...Object.entries(EDITABLE).map(([field, max]) =>
     body(field).optional({ values: "null" }).isString().bail().trim().isLength({ max }).withMessage(`${field} must be at most ${max} characters.`)
   ),
+  body("cardDesign").optional({ values: "falsy" }).matches(/^[a-z]+$/).withMessage("Unknown report card template."),
   body("email").optional({ values: "falsy" }).isEmail().withMessage("Enter a valid email address."),
 ];
 

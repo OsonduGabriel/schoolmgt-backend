@@ -40,6 +40,11 @@ const School = sequelize.define(
     },
 
     // Printed under the header of the report card
+    // the ready-made report card template the school chose (null = the default)
+    cardDesign: {
+      type: DataTypes.STRING(30),
+      allowNull: true,
+    },
     motto: {
       type: DataTypes.STRING(150),
       allowNull: true,
